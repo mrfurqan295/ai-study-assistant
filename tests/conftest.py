@@ -7,6 +7,7 @@ called with.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -14,6 +15,24 @@ from typing import Any
 import pytest
 
 from study_assistant import config, llm
+
+
+class _TimeWithoutSleeping:
+    """The real time module with sleep removed, for llm.py's namespace only.
+
+    Replacing sleep on the time module itself silences it for the whole
+    process, and Streamlit's AppTest uses time.sleep to hand the GIL to the
+    thread running the app script. Without that pause the test spins at full
+    speed, the app thread is starved, and the run times out - which looks
+    exactly like a bug in app.py.
+    """
+
+    @staticmethod
+    def sleep(_seconds: float) -> None:
+        """Return at once instead of waiting out the retry backoff."""
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(time, name)
 
 
 @pytest.fixture(autouse=True)
@@ -41,8 +60,9 @@ def isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     llm._REJECTED_PARAMS.clear()
     llm._WARNED_UNPRICED.clear()
 
-    # Retries would otherwise make the retry test take seconds.
-    monkeypatch.setattr(llm.time, "sleep", lambda _seconds: None)
+    # Retries would otherwise make the retry test take seconds. Patch only
+    # the name llm.py looks up, never the shared time module.
+    monkeypatch.setattr(llm, "time", _TimeWithoutSleeping())
 
 
 class LlmStub:

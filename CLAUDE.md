@@ -304,14 +304,21 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-- Done: setup, `config.py`, `schemas.py` (Usage), `prompts/` loader, `llm.py`, `app.py` (plain streaming chat), pre-commit secret guard. `ruff check` clean, 44 tests passing in about 35 s (the AppTest UI tests dominate that).
-- Verified on the real API with `gpt-4o-mini`: chat, streaming (real usage returned, not estimated) and structured output all work. Spent so far: about $0.0002 of $2.00.
-- Public repo: https://github.com/mrfurqan295/ai-study-assistant.
-- Environment: Python 3.12.14 via uv (system python is 3.14, too new). `.venv` 1.32 GB, 24 GB free on C:.
-- Next step: PDF and text ingestion with page numbers (`ingest.py`).
-- Open: chat history is never trimmed, so a long conversation grows the prompt every turn. `memory.py` is the Day 2 fix.
-- Open: the public Hugging Face Space would spend my OpenAI credit, and the usage log resets on restart. Decide before deploying.
-- Open: the public Hugging Face Space would spend my OpenAI credit, and the usage log resets on restart. Decide before deploying.
+**Done - Day 1, 3 of 8 items**
+
+- Setup: uv venv on Python 3.12.14 (system python is 3.14, too new), pinned `requirements.txt`, ruff + pytest. `.venv` 1.32 GB, 24 GB free on C:.
+- Secrets: my real key lives in `.env` only (gitignored, never committed, never read by Claude). `.githooks/pre-commit` blocks any commit whose staged content matches an API-key shape; the key that once reached `.env.example` was rotated.
+- Git: `gh auth login` + `gh auth setup-git` done, so pushes need no password. 6 commits on `main`, in sync with the public repo https://github.com/mrfurqan295/ai-study-assistant.
+- `config.py`, `schemas.py` (Usage), `prompts/` loader, `llm.py`: chat, streaming, retries with backoff, structured output with one retry, usage and cost logging, budget guard. Verified on the real API with `gpt-4o-mini` - chat, streaming (real usage returned, not estimated) and structured output all work.
+- `app.py`: streaming Streamlit chat with a system prompt, temperature and max-tokens controls, a per-answer token/latency/cost line, and a sidebar budget meter.
+- Checks: `ruff check .` and `ruff format --check .` clean, 44 tests passing in about 18 s. Spent so far: $0.0001 of $2.00.
+
+**Next:** `ingest.py` - PDF and text ingestion with page numbers. Needs a 2-3 page sample PDF to test against. After that: chunking with overlap, embeddings + ChromaDB, then answers with citations.
+
+**Open problems**
+
+- Chat history is never trimmed, so a long conversation grows the prompt every turn. `memory.py` is the Day 2 fix.
+- A public Hugging Face Space would spend my OpenAI credit, and `data/usage_log.jsonl` resets whenever the Space restarts. Decide before deploying.
 - Claude: keep this section short and current (what's done, what's next, open problems).
 
 ## Decisions log
@@ -325,3 +332,4 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-09: added `.githooks/pre-commit`, which blocks a commit whose staged content matches an API-key shape. A real OpenAI key did reach `.env.example`, where `.gitignore` is powerless because that file is meant to be committed. Caught before any commit, so history stayed clean and nothing was ever pushed; the key was still treated as leaked and rotated.
 - 2026-12-09: each answer's `Usage` is stored in chat history instead of being drawn once. The per-call token and cost line was wiped by the `st.rerun()` that refreshes the sidebar total, so the project's headline feature silently did not work. Unit tests could not see it; driving the UI with Streamlit's `AppTest` found it in one run, and 9 of the 44 tests now cover it.
 - 2026-12-09: `llm.py` drops optional parameters a provider refuses (`response_format`, `stream_options`) and remembers the refusal, instead of failing the call. Keeps "provider-agnostic" true for providers with partial OpenAI compatibility.
+- 2026-12-09: the fixture that skips retry backoff now patches `llm.time`, not `sleep` on the time module. `monkeypatch.setattr(llm.time, "sleep", ...)` reaches the one shared `time` module, so nothing in the whole process slept - including Streamlit's `AppTest`, which uses `time.sleep` to hand the GIL to the thread running the app script. The main thread spun instead, starved that thread, and the first UI test failed with a 30 s timeout that accused `app.py`, where nothing was wrong. Scoping the patch to llm's own namespace fixed it and cut the suite from 35 s to 18 s.
