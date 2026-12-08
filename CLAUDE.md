@@ -207,8 +207,8 @@ Tick the boxes as work is finished. About 6–8 focused hours per day.
 
 **Day 1: LLM basics + RAG**
 - [x] Setup: venv, `requirements.txt`, `.env.example`, `.gitignore`, ruff, pytest, Git repo pushed to GitHub
-- [x] `config.py` + `llm.py`: chat call, streaming, retries, usage and cost logging, budget guard (35 unit tests against a fake client; no live API call yet)
-- [ ] Minimal Streamlit chat with a system prompt and a temperature slider
+- [x] `config.py` + `llm.py`: chat call, streaming, retries, usage and cost logging, budget guard (unit tested against a fake client, then verified on the real API)
+- [x] Minimal Streamlit chat with a system prompt and a temperature slider
 - [ ] PDF and text ingestion with page numbers
 - [ ] Chunking with overlap, plus tests
 - [ ] Embeddings, ChromaDB storage and search
@@ -304,11 +304,12 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-- Done: setup, `config.py`, `schemas.py` (Usage), `prompts/` loader, `llm.py`, pre-commit secret guard. `ruff check` clean, 35 tests passing.
-- Public repo: https://github.com/mrfurqan295/ai-study-assistant (5 commits on `main`).
+- Done: setup, `config.py`, `schemas.py` (Usage), `prompts/` loader, `llm.py`, `app.py` (plain streaming chat), pre-commit secret guard. `ruff check` clean, 44 tests passing in about 35 s (the AppTest UI tests dominate that).
+- Verified on the real API with `gpt-4o-mini`: chat, streaming (real usage returned, not estimated) and structured output all work. Spent so far: about $0.0002 of $2.00.
+- Public repo: https://github.com/mrfurqan295/ai-study-assistant.
 - Environment: Python 3.12.14 via uv (system python is 3.14, too new). `.venv` 1.32 GB, 24 GB free on C:.
-- Next step: minimal Streamlit chat with a system prompt and a temperature slider. That is also the first live API call, so run it with small `max_tokens`.
-- Open: nothing has reached the real API yet. `llm.py` is proven only against a fake client, so provider quirks are still untested.
+- Next step: PDF and text ingestion with page numbers (`ingest.py`).
+- Open: chat history is never trimmed, so a long conversation grows the prompt every turn. `memory.py` is the Day 2 fix.
 - Open: the public Hugging Face Space would spend my OpenAI credit, and the usage log resets on restart. Decide before deploying.
 - Open: the public Hugging Face Space would spend my OpenAI credit, and the usage log resets on restart. Decide before deploying.
 - Claude: keep this section short and current (what's done, what's next, open problems).
@@ -322,4 +323,5 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-08: CPU-only PyTorch from the PyTorch CPU index. PyPI's default Windows wheel is the CUDA build, ~2.4 GB vs ~250 MB, and the embedding model runs on CPU anyway.
 - 2026-12-09: pinned every requirement to the version actually installed, with a major-version cap. Loose `>=` bounds had resolved far ahead of what the plan assumed (openai 1.40 -> 3.66, chromadb 0.5 -> 1.5), so a fresh clone could have got an untested set.
 - 2026-12-09: added `.githooks/pre-commit`, which blocks a commit whose staged content matches an API-key shape. A real OpenAI key did reach `.env.example`, where `.gitignore` is powerless because that file is meant to be committed. Caught before any commit, so history stayed clean and nothing was ever pushed; the key was still treated as leaked and rotated.
+- 2026-12-09: each answer's `Usage` is stored in chat history instead of being drawn once. The per-call token and cost line was wiped by the `st.rerun()` that refreshes the sidebar total, so the project's headline feature silently did not work. Unit tests could not see it; driving the UI with Streamlit's `AppTest` found it in one run, and 9 of the 44 tests now cover it.
 - 2026-12-09: `llm.py` drops optional parameters a provider refuses (`response_format`, `stream_options`) and remembers the refusal, instead of failing the call. Keeps "provider-agnostic" true for providers with partial OpenAI compatibility.
