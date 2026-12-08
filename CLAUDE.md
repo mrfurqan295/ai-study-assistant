@@ -164,7 +164,8 @@ uv venv --python 3.12               # no uv? -> py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU-only: ~250 MB, not ~2.4 GB
 pip install -r requirements.txt
-Copy-Item .env.example .env         # then add your API key to .env
+Copy-Item .env.example .env         # then add your API key to .env (never to .env.example)
+git config core.hooksPath .githooks # enable the pre-commit secret guard
 streamlit run app.py
 pytest
 ruff check . --fix
@@ -205,8 +206,8 @@ Save each run to `evals/results/<date>_<model>.json` and print a summary table. 
 Tick the boxes as work is finished. About 6–8 focused hours per day.
 
 **Day 1: LLM basics + RAG**
-- [ ] Setup: venv, `requirements.txt`, `.env.example`, `.gitignore`, ruff, pytest, Git repo pushed to GitHub
-- [ ] `config.py` + `llm.py`: chat call, streaming, retries, usage and cost logging, budget guard
+- [x] Setup: venv, `requirements.txt`, `.env.example`, `.gitignore`, ruff, pytest, Git repo pushed to GitHub
+- [x] `config.py` + `llm.py`: chat call, streaming, retries, usage and cost logging, budget guard (35 unit tests against a fake client; no live API call yet)
 - [ ] Minimal Streamlit chat with a system prompt and a temperature slider
 - [ ] PDF and text ingestion with page numbers
 - [ ] Chunking with overlap, plus tests
@@ -286,7 +287,7 @@ About 15 GB is free on C:. Nothing is skipped; the full stack is installed.
 | What | Location | Approx. size |
 |---|---|---|
 | Python 3.12 (if not installed yet) | `C:\Users\<me>\AppData\Local\Programs\Python` | ~150 MB |
-| `.venv` (all packages, incl. PyTorch ~1 GB) | project folder | ~2 GB |
+| `.venv` (all packages, incl. CPU-only PyTorch) | project folder | 1.32 GB (measured) |
 | pip download cache | `C:\Users\<me>\AppData\Local\pip\Cache` | 0.5–1 GB (`pip cache purge` clears it) |
 | Embedding model (all-MiniLM-L6-v2) | `C:\Users\<me>\.cache\huggingface` | ~90 MB |
 | ChromaDB data, uploads, usage log | project `data\` folder | a few MB to ~100 MB |
@@ -303,11 +304,12 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-- Day 1 setup scaffolding done: `.gitignore`, `requirements.txt`, `.env.example`, `pyproject.toml` (ruff + pytest), `study_assistant/`, `tests/`, README stub, local Git repo with first commit.
-- Environment: Python 3.12.14 via uv (system python is 3.14, too new). 25 GB free on C:.
-- Next step: install dependencies, then `config.py` + `llm.py`.
-- Open: not pushed to GitHub yet (`gh` CLI is not installed).
-- Resolved: chunk size vs. embedding model - see the decisions log.
+- Done: setup, `config.py`, `schemas.py` (Usage), `prompts/` loader, `llm.py`, pre-commit secret guard. `ruff check` clean, 35 tests passing.
+- Public repo: https://github.com/mrfurqan295/ai-study-assistant (5 commits on `main`).
+- Environment: Python 3.12.14 via uv (system python is 3.14, too new). `.venv` 1.32 GB, 24 GB free on C:.
+- Next step: minimal Streamlit chat with a system prompt and a temperature slider. That is also the first live API call, so run it with small `max_tokens`.
+- Open: nothing has reached the real API yet. `llm.py` is proven only against a fake client, so provider quirks are still untested.
+- Open: the public Hugging Face Space would spend my OpenAI credit, and the usage log resets on restart. Decide before deploying.
 - Open: the public Hugging Face Space would spend my OpenAI credit, and the usage log resets on restart. Decide before deploying.
 - Claude: keep this section short and current (what's done, what's next, open problems).
 
@@ -318,3 +320,6 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-08: chunk size 500 → 220 tokens, overlap 75 → 35, TOP_K 4 → 6. `all-MiniLM-L6-v2` reads only 256 tokens, so 500-token chunks had roughly half their text excluded from their own embedding - invisible, because the full chunk still reached the LLM. Rejected alternative: keep 500 and switch to `bge-small-en-v1.5` (512 tokens, ~130 MB, better MTEB retrieval), held back as the Day 3 comparison experiment because it needs query prefixes that are easy to forget. Smaller chunks also sharpen citations and dilute each vector less.
 - 2026-12-08: Python 3.12 instead of the installed 3.14: PyTorch and ChromaDB wheels are unreliable on 3.14.
 - 2026-12-08: CPU-only PyTorch from the PyTorch CPU index. PyPI's default Windows wheel is the CUDA build, ~2.4 GB vs ~250 MB, and the embedding model runs on CPU anyway.
+- 2026-12-09: pinned every requirement to the version actually installed, with a major-version cap. Loose `>=` bounds had resolved far ahead of what the plan assumed (openai 1.40 -> 3.66, chromadb 0.5 -> 1.5), so a fresh clone could have got an untested set.
+- 2026-12-09: added `.githooks/pre-commit`, which blocks a commit whose staged content matches an API-key shape. A real OpenAI key did reach `.env.example`, where `.gitignore` is powerless because that file is meant to be committed. Caught before any commit, so history stayed clean and nothing was ever pushed; the key was still treated as leaked and rotated.
+- 2026-12-09: `llm.py` drops optional parameters a provider refuses (`response_format`, `stream_options`) and remembers the refusal, instead of failing the call. Keeps "provider-agnostic" true for providers with partial OpenAI compatibility.
