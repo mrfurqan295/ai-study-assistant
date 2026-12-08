@@ -27,6 +27,16 @@ streamlit run app.py
 
 Python 3.12 is required: PyTorch and ChromaDB do not reliably support 3.14 yet.
 
+### Enable the secret guard (once per clone)
+
+```powershell
+git config core.hooksPath .githooks
+```
+
+This refuses any commit whose staged content looks like an API key. `.gitignore`
+protects `.env`, but it cannot protect a file that is *meant* to be committed:
+`.env.example` is tracked, and only its value can be wrong.
+
 ## Checks
 
 ```powershell
