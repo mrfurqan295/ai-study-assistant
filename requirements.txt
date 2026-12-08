@@ -1,0 +1,30 @@
+# AI Study Assistant - Python 3.12
+#
+# WINDOWS NOTE: install CPU-only PyTorch BEFORE this file, otherwise pip pulls
+# the CUDA build from PyPI (~2.4 GB instead of ~250 MB). We embed on CPU only.
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+# --- LLM: OpenAI-compatible Chat Completions API. Provider is set in .env, ---
+# --- so switching to Gemini/Groq/OpenRouter/Ollama needs no code change.   ---
+openai>=1.40
+
+# --- Config & validation ---
+pydantic>=2.7
+pydantic-settings>=2.3
+
+# --- Embeddings: run locally, cost nothing ---
+sentence-transformers>=3.0
+
+# --- Vector store ---
+chromadb>=0.5
+
+# --- Document ingestion ---
+pypdf>=4.2
+youtube-transcript-api>=0.6
+
+# --- UI ---
+streamlit>=1.36
+
+# --- Dev: tests & lint ---
+pytest>=8.0
+ruff>=0.5

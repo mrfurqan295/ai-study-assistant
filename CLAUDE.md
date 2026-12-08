@@ -1,0 +1,320 @@
+# CLAUDE.md — AI Study Assistant
+
+Project 1 of 3 in my AI engineering learning path (beginner level).
+Read this whole file before writing or changing code.
+
+## What this project is
+
+A web app where a student uploads study material (PDF, `.txt`/`.md` notes, or a YouTube link) and gets:
+
+1. **Chat with the material.** Answers come only from the document and cite the page (or video timestamp) they came from.
+2. **Summary.** A short version and a detailed version.
+3. **Flashcards.** Front/back pairs, returned as validated JSON.
+4. **Quiz.** Multiple-choice questions with the correct answer and an explanation, returned as validated JSON.
+5. **Usage panel.** Tokens, latency and estimated cost for every LLM call.
+
+The goal is to learn AI engineering fundamentals by building them by hand, then show the result on GitHub and LinkedIn.
+
+## Who you are working with (learning mode)
+
+I am new to AI engineering. Act as a senior AI engineer who is also my mentor.
+
+- **Fast pace: the whole project must be finished in 2–3 days** (see Milestones). Keep moving. Don't over-engineer, and don't build the stretch goals until the core is shipped.
+- Before writing code for a new concept (embeddings, chunking, RAG, structured output, etc.), explain it in 2–3 plain sentences and say why we need it. Go deeper only if I ask.
+- Work in small steps: one feature at a time, and make sure it works before starting the next. Tell me what you will change before any big edit.
+- After each step, tell me how to run or test it myself and what I should see.
+- Prefer simple, readable code over clever code. Add short comments where the AI engineering idea matters (for example, why chunks overlap).
+- If I ask "explain" or "why", explain. Don't write code unless I ask for it.
+- When there is a real trade-off (chunk size, top-k, which model), show me the options and let me decide.
+- If I am doing something wrong or outdated, tell me directly.
+
+## Hard rules
+
+- **No AI frameworks.** Do not use LangChain, LlamaIndex, Haystack, CrewAI or similar. Use the `openai` SDK directly. Learning what those frameworks hide is the point of this project.
+- **Provider-agnostic.** Only use the OpenAI-compatible Chat Completions API through `openai.OpenAI(base_url=..., api_key=...)`. No provider-specific SDKs. Switching provider must need only `.env` changes.
+- **Secrets.** Never hardcode, print or log API keys. Read them from `.env`. `.env` is gitignored; keep `.env.example` up to date with placeholder values.
+- **Every LLM call goes through `llm.py`**, so usage and cost tracking is never skipped.
+- **Prompts live in `study_assistant/prompts/`** as text files, not as long strings inside Python code.
+- **No network calls in tests.** Mock the LLM and embedding clients.
+- **Protect the API budget** (see "API budget and keys"). Never switch to an expensive model on your own.
+- Ask me before adding a new dependency, and warn me before anything downloads more than 500 MB.
+
+## API budget and keys
+
+- **Main provider: OpenAI, with only $2.20 of prepaid credit.** Every choice must keep costs low.
+- **Default chat model: `gpt-4o-mini`** ($0.15 input / $0.60 output per 1M tokens). It supports temperature, streaming and JSON output, which this project needs.
+- **Cheaper option: `gpt-5-nano`** ($0.05 / $0.40). It is a reasoning model: its hidden "thinking" tokens are billed as output, and it may reject the `temperature` parameter. Only use it after we test it.
+- **Never use flagship or "pro" models** (gpt-5.5, gpt-6 family, etc.) without my explicit OK.
+- **Embeddings stay local** (`sentence-transformers`), so they cost nothing. `text-embedding-3-small` ($0.02 per 1M) is only for a later comparison experiment.
+- **Rough cost:** one RAG question ≈ 2,000 input + 300 output tokens ≈ $0.0005 on `gpt-4o-mini`. So $2.20 is roughly 4,000 questions. One 20-question eval run with an LLM judge ≈ $0.02.
+- **Budget guard:** `llm.py` adds up the estimated spend from `data/usage_log.jsonl`. Above `BUDGET_WARN_USD` it shows a warning; above `BUDGET_LIMIT_USD` it refuses new calls and suggests switching to a free provider (Gemini, Groq, OpenRouter or Ollama) in `.env`.
+- **While developing:** test new code with small inputs (a 2–3 page PDF, `max_tokens` limits) before running on big documents. Run full evals only when something changed.
+- Prices change. Check https://openai.com/api/pricing before changing the price table in `config.py`.
+- **The API key:** I keep my OpenAI key privately, outside this project. Never open, search for, read or copy any file that might contain it. I paste the key into `.env` myself. Never put a key in code, logs, commits, README or this file.
+
+## Tech stack
+
+| Purpose | Choice |
+|---|---|
+| Language | Python 3.12 (3.14 breaks PyTorch / ChromaDB wheels) |
+| LLM API | `openai` SDK → OpenAI `gpt-4o-mini` by default; Gemini, Groq, OpenRouter (free) or local Ollama as backups |
+| Embeddings | `sentence-transformers`, runs locally and free (default `all-MiniLM-L6-v2`) |
+| Vector DB | ChromaDB (`PersistentClient`, stored in `data/chroma/`) |
+| Validation & config | Pydantic v2, `pydantic-settings` |
+| PDF parsing | `pypdf` |
+| YouTube | `youtube-transcript-api` |
+| UI | Streamlit |
+| Tests / lint | `pytest`, `ruff` |
+| Deploy | Hugging Face Spaces (API keys stored as Space secrets) |
+
+## Project structure
+
+Target layout. Create files as features are built, not all at once.
+
+```
+.claude/skills/            # project skills Claude builds during this project (see "Skills to build")
+app.py                     # Streamlit UI only (entry point)
+study_assistant/
+  __init__.py
+  config.py                # Settings loaded from .env + model price table
+  schemas.py               # Pydantic models: Page, Chunk, Citation, Answer, Flashcard, QuizQuestion, Usage
+  llm.py                   # chat(), stream_chat(), generate_structured(); retries, usage + cost logging
+  ingest.py                # PDF / text / YouTube -> list of pages with metadata
+  chunking.py              # split pages into overlapping chunks, keep metadata
+  embeddings.py            # embed_texts(), embed_query()
+  vector_store.py          # ChromaDB wrapper: add_chunks(), search(), delete_document()
+  rag.py                   # retrieve -> build prompt -> answer with citations
+  generators.py            # summary, flashcards, quiz
+  memory.py                # chat history + trimming to a token budget
+  prompts/                 # *.txt prompt templates
+evals/
+  docs/                    # sample documents the test questions refer to (own notes or public domain)
+  questions.jsonl          # hand-written test set (at least 20 questions)
+  run_eval.py              # runs the test set and writes a report
+  results/                 # one result file per eval run
+tests/                     # pytest unit tests
+data/                      # uploads, chroma db, usage log (gitignored)
+.env.example
+requirements.txt
+README.md
+CLAUDE.md
+```
+
+## How it works
+
+**Ingest:** file or URL → `ingest.py` extracts text per page (PDF) or per time window (YouTube) → `chunking.py` splits it into overlapping chunks → `embeddings.py` embeds each chunk → `vector_store.py` stores the vectors with metadata (`doc_id`, `source`, `page` or `start_time`, `chunk_index`).
+
+**Ask:** question → embed the query → top-k search in Chroma, filtered by `doc_id` → `rag.py` builds a prompt with numbered context blocks like `[1] (p. 4) ...` → the LLM answers only from that context and cites block numbers → the UI turns the numbers into page references and shows the source text in an expander.
+
+**Generate:** summary, flashcards and quiz read the document's chunks. For long documents use map-reduce: summarize groups of chunks, then combine the partial summaries. Flashcards and quiz come back as structured output validated with Pydantic.
+
+## Key implementation decisions
+
+- **Chunking:** about 220 tokens per chunk with about 15% overlap (35). The cap comes from the embedding model, not from taste: `all-MiniLM-L6-v2` reads at most 256 tokens and silently truncates the rest, so a 500-token chunk would leave half of itself out of its own vector while the full text still reached the LLM - a retrieval failure with no error message. 220 rather than 250 leaves headroom, because chunking estimates tokens as `len(text)/4` while the model counts WordPiece tokens. A chunk never spans two pages, so every chunk has exactly one page number for citations. Chunk size and overlap come from config; trying different values and measuring them in evals is part of the learning.
+- **Retrieval:** cosine similarity, `TOP_K=6` by default (raised from 4 because chunks are smaller, to keep roughly the same amount of context per answer). If the best match is below a similarity threshold, answer "I couldn't find that in your material" instead of guessing.
+- **Grounding prompt:** the system prompt says to answer only from the context, cite blocks as `[n]`, and say "I couldn't find that in your material" when the context doesn't contain the answer.
+- **Structured output (works across providers):**
+  1. Put the JSON schema from `Model.model_json_schema()` in the prompt.
+  2. Request `response_format={"type": "json_object"}` when the provider supports it.
+  3. Parse with `Model.model_validate_json()`.
+  4. On `ValidationError`, retry once and send the validation error back to the model.
+  5. After 2 failures, show a friendly error in the UI.
+- **Streaming:** chat answers stream token by token (`stream=True`). Structured outputs don't stream.
+- **Temperature:** some models (for example, reasoning models like `gpt-5-nano`) reject `temperature`. `llm.py` keeps a small list of such models and leaves the parameter out for them. The UI slider is disabled for those models.
+- **Output limits:** always set `max_tokens` (or `max_completion_tokens` for reasoning models) to protect the budget.
+- **Chat memory:** keep the conversation in `st.session_state`. Before each call, drop the oldest turns to stay under `HISTORY_TOKEN_BUDGET`. Estimate tokens as `len(text) / 4` and say in a comment that this is an approximation. For now, retrieval uses only the latest question (rewriting follow-up questions is a stretch goal).
+- **Usage and cost:** read `response.usage` for prompt and completion tokens. When streaming, request `stream_options={"include_usage": True}`; if the provider doesn't return usage, estimate it and mark it as estimated. Cost uses a price table in `config.py` (USD per 1M input/output tokens, per model). Free tiers cost $0, but also show what the same call would cost on a paid model. Log each call (timestamp, feature, model, tokens in/out, latency in ms, estimated cost) to `data/usage_log.jsonl` and show totals in the sidebar.
+- **Embedding truncation guard:** `embeddings.py` compares each text against the model's `max_seq_length` and logs a warning when it is longer. Silent truncation is the hardest kind of bug to find, so the code is made to speak up.
+- **Errors:** retry rate-limit (429) and timeout errors with exponential backoff, at most 3 tries. Show clear UI messages for unsupported files, PDFs with no text (scanned images), and YouTube videos without transcripts.
+- **YouTube:** transcript requests are often blocked from cloud servers such as Hugging Face Spaces. If fetching fails, let the user paste the transcript text instead.
+
+## Configuration (.env)
+
+```
+# Chat model: OpenAI by default (any OpenAI-compatible provider works)
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_API_KEY=your-key-here           # I paste my real key here myself
+LLM_MODEL=gpt-4o-mini
+
+# Budget guard (USD, based on the usage log)
+BUDGET_WARN_USD=1.50
+BUDGET_LIMIT_USD=2.00
+
+# Free backup providers (model names change often; copy one from the provider's model list):
+# Gemini:     LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+# Groq:       LLM_BASE_URL=https://api.groq.com/openai/v1
+# OpenRouter: LLM_BASE_URL=https://openrouter.ai/api/v1
+# Ollama:     LLM_BASE_URL=http://localhost:11434/v1   (LLM_API_KEY=ollama)
+
+JUDGE_MODEL=                # optional model for evals; empty = use LLM_MODEL
+
+EMBEDDING_MODEL=all-MiniLM-L6-v2
+CHROMA_PATH=data/chroma
+CHUNK_SIZE_TOKENS=500
+CHUNK_OVERLAP_TOKENS=75
+TOP_K=4
+MIN_SIMILARITY=0.3
+HISTORY_TOKEN_BUDGET=3000
+```
+
+## Commands (Windows PowerShell)
+
+```powershell
+uv venv --python 3.12               # no uv? -> py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU-only: ~250 MB, not ~2.4 GB
+pip install -r requirements.txt
+Copy-Item .env.example .env         # then add your API key to .env
+streamlit run app.py
+pytest
+ruff check . --fix
+ruff format .
+python -m evals.run_eval                    # uses LLM_MODEL from .env
+python -m evals.run_eval --model <name>     # run the same test set on another model
+```
+
+Before saying a task is done, run `ruff check .` and `pytest`, and tell me what you ran and the result.
+
+## Evaluation
+
+`evals/questions.jsonl` has one JSON object per line:
+
+```json
+{"id": "q01", "doc": "sample.pdf", "question": "...", "expected_answer": "...", "expected_pages": [4]}
+```
+
+`run_eval.py` reports:
+
+- **Retrieval hit rate:** did at least one retrieved chunk come from an expected page?
+- **Answer accuracy:** an LLM judge compares the answer with `expected_answer` and returns `{"correct": bool, "reason": str}`, using `generate_structured()`. A model grading its own answers is biased, so use a stronger `JUDGE_MODEL` when possible.
+- **Refusal check:** include at least 3 questions whose answer is not in the document. The correct behaviour is "I couldn't find that in your material".
+- **Cost and speed:** average latency, tokens and estimated cost per question.
+
+Save each run to `evals/results/<date>_<model>.json` and print a summary table. The README shows the latest numbers plus at least one comparison (two models, or two chunk sizes).
+
+## Coding conventions
+
+- Type hints everywhere. Use Pydantic models for data that moves between modules.
+- Small functions with one job. Logic lives in `study_assistant/`; `app.py` only handles the UI.
+- Short docstrings. Comments explain *why*, not *what*.
+- Use `logging`, not `print`, inside the package.
+- Unit tests for chunking, citation mapping, history trimming, and JSON validation with retry (using a fake LLM client).
+
+## Milestones (2–3 days)
+
+Tick the boxes as work is finished. About 6–8 focused hours per day.
+
+**Day 1: LLM basics + RAG**
+- [ ] Setup: venv, `requirements.txt`, `.env.example`, `.gitignore`, ruff, pytest, Git repo pushed to GitHub
+- [ ] `config.py` + `llm.py`: chat call, streaming, retries, usage and cost logging, budget guard
+- [ ] Minimal Streamlit chat with a system prompt and a temperature slider
+- [ ] PDF and text ingestion with page numbers
+- [ ] Chunking with overlap, plus tests
+- [ ] Embeddings, ChromaDB storage and search
+- [ ] Answers with citations, and the "not found" behaviour
+- [ ] Skill created: `add-llm-feature`
+
+**Day 2: Generation + memory**
+- [ ] Summary (map-reduce for long documents)
+- [ ] Flashcards and quiz with structured output, plus retry on invalid JSON
+- [ ] Chat history with token-budget trimming
+- [ ] YouTube transcript ingestion, with the paste-transcript fallback
+- [ ] Usage panel in the sidebar
+- [ ] Skills created: `cost-check`, `explain-concept`
+
+**Day 3: Evaluate + ship**
+- [ ] Eval set of 20+ questions and `run_eval.py`
+- [ ] Compare 2 models or 2 chunk sizes and record the results
+- [ ] Deploy to Hugging Face Spaces
+- [ ] README: problem, demo GIF, live link, architecture diagram (Mermaid), eval results table, tech stack, how to run, lessons learned
+- [ ] LinkedIn post with a short demo video
+- [ ] Skills created: `run-evals`, `ship-project`, `linkedin-post`
+
+**Stretch goals (only after Day 3 is done)**
+- [ ] Read photos of handwritten notes with a vision model
+- [ ] Local Ollama model vs. cloud model on the eval set
+- [ ] Rewrite follow-up questions into standalone questions before retrieval
+- [ ] Interactive quiz mode with a score
+
+## Skills to build
+
+As part of this project, Claude creates reusable **Claude Code skills** in `.claude/skills/`. A skill is a folder with a `SKILL.md` file that teaches Claude a repeatable procedure, so the same job is done the same way every time. These skills are part of the portfolio, and I will reuse them in Projects 2 and 3.
+
+**Format:** `.claude/skills/<skill-name>/SKILL.md`, with YAML frontmatter at the top:
+
+```markdown
+---
+name: run-evals
+description: Run the eval suite, compare with the previous run, and update the README results table. Use after changing prompts, chunking, retrieval or the model.
+---
+
+# Run evals
+1. ...
+```
+
+**Rules for skills**
+- Create a skill when a multi-step procedure has been done once and will clearly be repeated. Don't create skills for one-off tasks.
+- The `description` says *when* to use the skill. Be specific, because Claude uses it to decide when the skill applies.
+- Keep each `SKILL.md` short (under ~100 lines): numbered steps, the exact commands, and a "done when" check.
+- Write general steps that also work in Projects 2 and 3. Put project-specific details (file names, paths) in clearly marked lines.
+- No secrets, keys or private file paths in skills.
+- Tell me when you create or change a skill and explain what it does in one sentence. Commit skills to Git like code.
+
+**Planned skills**
+
+| Skill | What it does | When |
+|---|---|---|
+| `add-llm-feature` | Checklist for any new LLM feature: prompt file in `prompts/`, Pydantic schema, call through `llm.py`, `max_tokens` set, unit test with a fake LLM, eval question added | Day 1 |
+| `cost-check` | Reads `data/usage_log.jsonl` and reports total spend, spend by feature and model, and budget left vs. `BUDGET_LIMIT_USD` | Day 2 |
+| `explain-concept` | Teaching format: what it is, why we need it, a tiny example from this codebase, a common mistake, one question to check my understanding | Day 2 |
+| `run-evals` | Runs `python -m evals.run_eval`, compares with the last file in `evals/results/`, flags any drop, updates the README table and the decisions log | Day 3 |
+| `ship-project` | Pre-release checklist: ruff + pytest pass, no secrets in Git, `.env.example` up to date, README complete, deploy to Hugging Face Spaces, smoke-test the live link | Day 3 |
+| `linkedin-post` | Drafts a build-in-public LinkedIn post from the decisions log and eval numbers: hook, what I built, one lesson with a number, demo link | Day 3 |
+
+Suggest a new skill if you notice a procedure we keep repeating that isn't on this list.
+
+## Environment notes
+
+- OS: Windows. Give PowerShell commands.
+- **Location:** the project must live in a plain local folder on C: (for example `C:\Projects\ai-study-assistant`), **not** inside Google Drive or OneDrive (including `C:\Users\<me>\OneDrive\Documents`). Cloud sync of `.venv/` (thousands of files) and `data/chroma/` (a SQLite database) is very slow and can lock or corrupt files.
+- **Backups:** GitHub is the main backup (push after every working step). To copy the project to Google Drive later, copy everything **except** `.venv/`, `data/`, `__pycache__/` and `.env`. They can all be recreated, and `.env` holds the secret key.
+
+## Storage (C: drive)
+
+About 15 GB is free on C:. Nothing is skipped; the full stack is installed.
+
+| What | Location | Approx. size |
+|---|---|---|
+| Python 3.12 (if not installed yet) | `C:\Users\<me>\AppData\Local\Programs\Python` | ~150 MB |
+| `.venv` (all packages, incl. PyTorch ~1 GB) | project folder | ~2 GB |
+| pip download cache | `C:\Users\<me>\AppData\Local\pip\Cache` | 0.5–1 GB (`pip cache purge` clears it) |
+| Embedding model (all-MiniLM-L6-v2) | `C:\Users\<me>\.cache\huggingface` | ~90 MB |
+| ChromaDB data, uploads, usage log | project `data\` folder | a few MB to ~100 MB |
+| Code + Git history | project folder | under 20 MB |
+| Git + VS Code (if not installed yet) | Program Files | 0.5–1 GB |
+| **Stretch:** Ollama + one small model | `C:\Users\<me>\.ollama` | 3–5 GB (use a ~3B model, ~2 GB; avoid 8B+ models) |
+
+Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 GB free.
+
+- Run `pip cache purge` after installing packages.
+- Never download extra models without asking me first, and state their size.
+- Check the size of `.venv` with:
+  `"{0:N2} GB" -f ((Get-ChildItem .venv -Recurse -File | Measure-Object Length -Sum).Sum / 1GB)`
+
+## Current status
+
+- Day 1 setup scaffolding done: `.gitignore`, `requirements.txt`, `.env.example`, `pyproject.toml` (ruff + pytest), `study_assistant/`, `tests/`, README stub, local Git repo with first commit.
+- Environment: Python 3.12.14 via uv (system python is 3.14, too new). 25 GB free on C:.
+- Next step: install dependencies, then `config.py` + `llm.py`.
+- Open: not pushed to GitHub yet (`gh` CLI is not installed).
+- Resolved: chunk size vs. embedding model - see the decisions log.
+- Open: the public Hugging Face Space would spend my OpenAI credit, and the usage log resets on restart. Decide before deploying.
+- Claude: keep this section short and current (what's done, what's next, open problems).
+
+## Decisions log
+
+Record important choices with a one-line reason and, when possible, a number. These become the "lessons learned" in the README and LinkedIn posts.
+
+- 2026-12-08: chunk size 500 → 220 tokens, overlap 75 → 35, TOP_K 4 → 6. `all-MiniLM-L6-v2` reads only 256 tokens, so 500-token chunks had roughly half their text excluded from their own embedding - invisible, because the full chunk still reached the LLM. Rejected alternative: keep 500 and switch to `bge-small-en-v1.5` (512 tokens, ~130 MB, better MTEB retrieval), held back as the Day 3 comparison experiment because it needs query prefixes that are easy to forget. Smaller chunks also sharpen citations and dilute each vector less.
+- 2026-12-08: Python 3.12 instead of the installed 3.14: PyTorch and ChromaDB wheels are unreliable on 3.14.
+- 2026-12-08: CPU-only PyTorch from the PyTorch CPU index. PyPI's default Windows wheel is the CUDA build, ~2.4 GB vs ~250 MB, and the embedding model runs on CPU anyway.

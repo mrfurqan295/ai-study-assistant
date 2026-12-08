@@ -1,0 +1,26 @@
+# --- Secrets: NEVER commit ---
+.env
+
+# --- Virtual environment ---
+.venv/
+venv/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# --- Runtime data: uploads, Chroma vector DB, usage log ---
+# All recreatable. data/usage_log.jsonl is local spend tracking, not code.
+data/
+
+# --- Local Claude Code settings (.claude/skills/ IS committed, like code) ---
+.claude/settings.local.json
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
