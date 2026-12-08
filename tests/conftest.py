@@ -1,0 +1,122 @@
+"""Shared test fixtures.
+
+No test is allowed to touch the network: the OpenAI client is always replaced
+by LlmStub, which returns queued replies and records the parameters it was
+called with.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from study_assistant import config, llm
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give every test a throwaway data dir and a known configuration.
+
+    Environment variables take priority over .env in pydantic-settings, so this
+    also keeps a developer's real .env, and real API key, out of the tests.
+    """
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("LLM_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("LLM_BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("LLM_MODEL", "gpt-4o-mini")
+    monkeypatch.setenv("JUDGE_MODEL", "")
+    monkeypatch.setenv("BUDGET_WARN_USD", "1.50")
+    monkeypatch.setenv("BUDGET_LIMIT_USD", "2.00")
+    monkeypatch.setenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+    monkeypatch.setenv("CHUNK_SIZE_TOKENS", "220")
+    monkeypatch.setenv("CHUNK_OVERLAP_TOKENS", "35")
+    monkeypatch.setenv("TOP_K", "6")
+    monkeypatch.setenv("MIN_SIMILARITY", "0.3")
+
+    config.get_settings.cache_clear()
+    llm.get_client.cache_clear()
+    llm._REJECTED_PARAMS.clear()
+    llm._WARNED_UNPRICED.clear()
+
+    # Retries would otherwise make the retry test take seconds.
+    monkeypatch.setattr(llm.time, "sleep", lambda _seconds: None)
+
+
+class LlmStub:
+    """A stand-in for openai.OpenAI, installed over llm.get_client."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.calls: list[dict[str, Any]] = []
+        self._replies: list[Any] = []
+        client = SimpleNamespace(
+            chat=SimpleNamespace(completions=SimpleNamespace(create=self._create))
+        )
+        monkeypatch.setattr(llm, "get_client", lambda: client)
+
+    def queue(self, *replies: Any) -> LlmStub:
+        """Queue replies. An Exception in the queue is raised instead."""
+        self._replies.extend(replies)
+        return self
+
+    def _create(self, **params: Any) -> Any:
+        self.calls.append(params)
+        if not self._replies:
+            raise AssertionError("the fake client ran out of queued replies")
+        reply = self._replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    @staticmethod
+    def reply(
+        content: str,
+        *,
+        prompt_tokens: int = 100,
+        completion_tokens: int = 20,
+        with_usage: bool = True,
+    ) -> SimpleNamespace:
+        """A fake non-streaming response."""
+        usage = (
+            SimpleNamespace(prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
+            if with_usage
+            else None
+        )
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+            usage=usage,
+        )
+
+    @staticmethod
+    def stream(
+        pieces: list[str],
+        *,
+        prompt_tokens: int = 100,
+        completion_tokens: int = 20,
+        with_usage: bool = True,
+    ) -> Any:
+        """A fake stream: content chunks, then a final usage-only chunk."""
+        chunks = [
+            SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content=piece))], usage=None
+            )
+            for piece in pieces
+        ]
+        if with_usage:
+            chunks.append(
+                SimpleNamespace(
+                    choices=[],
+                    usage=SimpleNamespace(
+                        prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
+                    ),
+                )
+            )
+        return iter(chunks)
+
+
+@pytest.fixture
+def stub(monkeypatch: pytest.MonkeyPatch) -> LlmStub:
+    """A fake LLM client wired into llm.get_client for this test."""
+    return LlmStub(monkeypatch)
