@@ -1,30 +1,36 @@
 # AI Study Assistant - Python 3.12
+# Lower bounds are the versions this project was actually built and tested on;
+# upper bounds keep a future major release from breaking a fresh clone.
 #
 # WINDOWS NOTE: install CPU-only PyTorch BEFORE this file, otherwise pip pulls
 # the CUDA build from PyPI (~2.4 GB instead of ~250 MB). We embed on CPU only.
 #   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#
+# DEPLOY NOTE (Day 3): on Linux the same problem is worse, because PyPI's torch
+# drags in the nvidia-* CUDA packages. For Hugging Face Spaces, add the CPU
+# index to this file before deploying.
 
 # --- LLM: OpenAI-compatible Chat Completions API. Provider is set in .env, ---
 # --- so switching to Gemini/Groq/OpenRouter/Ollama needs no code change.   ---
-openai>=1.40
+openai>=3.66,<4
 
 # --- Config & validation ---
-pydantic>=2.7
-pydantic-settings>=2.3
+pydantic>=2.14,<3
+pydantic-settings>=2.16,<3
 
 # --- Embeddings: run locally, cost nothing ---
-sentence-transformers>=3.0
+sentence-transformers>=6.3,<7
 
 # --- Vector store ---
-chromadb>=0.5
+chromadb>=1.5,<2
 
 # --- Document ingestion ---
-pypdf>=4.2
-youtube-transcript-api>=0.6
+pypdf>=7.3,<8
+youtube-transcript-api>=1.2,<2
 
 # --- UI ---
-streamlit>=1.36
+streamlit>=1.68,<2
 
 # --- Dev: tests & lint ---
-pytest>=8.0
-ruff>=0.5
+pytest>=9.2,<10
+ruff>=0.17
