@@ -315,6 +315,14 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 - Ship prep: README rewritten (problem, Mermaid diagram, results table, lessons, deploy), `Dockerfile` + `.dockerignore` for a Docker Space, `PUBLIC_DEMO=true` shows each visitor only their own documents, **Try the sample notes** button, LinkedIn draft in `docs/linkedin_post.md`, skills `run-evals`, `ship-project`, `linkedin-post`.
 - Checks: ruff clean, 201 tests pass. Spent so far: about $0.047 against the $2.00 limit.
 
+**Start here next session (paused 2026-12-09 evening; all code committed and pushed)**
+
+1. Me: in my own `.env`, set `MIN_SIMILARITY=0.05` (it still says 0.3).
+2. Me: in the OpenAI dashboard, make a separate API key with its own spending limit for the Space.
+3. Me: create the Hugging Face Space (SDK Docker, Blank), add secret `LLM_API_KEY` and variables `PUBLIC_DEMO=true`, `BUDGET_WARN_USD=0.40`, `BUDGET_LIMIT_USD=0.50`, make a write token, then `git remote add space https://huggingface.co/spaces/<user>/<space>` and `git push space main`.
+4. Claude: the `Dockerfile` was never built locally (no Docker on this laptop), so watch the first Space build; if it fails, read the build log and fix. Then run the `ship-project` smoke test on the live link.
+5. Claude: put the live link in README and `docs/linkedin_post.md`; me: record the demo GIF/video, add it, post on LinkedIn. Then tick the last three Day 3 boxes.
+
 **Still to do**
 
 - My steps: create the Hugging Face Space and push (see the `ship-project` skill), record the demo GIF/video, then add the live link to README and the post, and publish the post.
