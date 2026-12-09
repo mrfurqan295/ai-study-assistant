@@ -7,14 +7,18 @@ called with.
 
 from __future__ import annotations
 
+import re
 import time
+import zlib
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import numpy as np
 import pytest
 
-from study_assistant import config, llm
+from study_assistant import config, embeddings, llm
 
 
 class _TimeWithoutSleeping:
@@ -144,3 +148,39 @@ class LlmStub:
 def stub(monkeypatch: pytest.MonkeyPatch) -> LlmStub:
     """A fake LLM client wired into llm.get_client for this test."""
     return LlmStub(monkeypatch)
+
+
+class FakeEmbeddingModel:
+    """Stands in for SentenceTransformer: no download, no PyTorch, instant.
+
+    Each text becomes a hashed bag of its words, so texts that share words get
+    similar vectors. Crude, but enough for retrieval tests to mean something.
+    """
+
+    dimensions = 64
+
+    def __init__(self, max_seq_length: int = 256) -> None:
+        self.max_seq_length = max_seq_length
+        self.encoded: list[str] = []
+
+    def tokenizer(self, texts: Sequence[str]) -> dict[str, list[list[str]]]:
+        return {"input_ids": [text.split() for text in texts]}
+
+    def encode(self, texts: Sequence[str], **_kwargs: Any) -> np.ndarray:
+        self.encoded.extend(texts)
+        rows = []
+        for text in texts:
+            vector = np.zeros(self.dimensions)
+            vector[0] = 0.01  # never an all-zero vector, which has no direction
+            for word in re.findall(r"[a-z0-9]+", text.lower()):
+                vector[zlib.crc32(word.encode()) % self.dimensions] += 1.0
+            rows.append(vector / np.linalg.norm(vector))
+        return np.array(rows)
+
+
+@pytest.fixture
+def fake_embedder(monkeypatch: pytest.MonkeyPatch) -> FakeEmbeddingModel:
+    """Replace the sentence-transformers model for this test."""
+    model = FakeEmbeddingModel()
+    monkeypatch.setattr(embeddings, "get_model", lambda _name: model)
+    return model

@@ -86,3 +86,11 @@ class Chunk(BaseModel):
     @property
     def location(self) -> str:
         return format_location(self.page, self.start_time)
+
+
+class RetrievedChunk(BaseModel):
+    """A chunk returned by a vector search, with how closely it matched."""
+
+    chunk: Chunk
+    # Cosine similarity: 1.0 means the same direction, 0.0 means unrelated.
+    similarity: float

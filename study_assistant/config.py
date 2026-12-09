@@ -51,6 +51,18 @@ EMBEDDING_MODEL_MAX_TOKENS: dict[str, int] = {
 }
 
 
+# Some embedding models were trained to see an instruction in front of search
+# queries (but not in front of the passages being searched). Leaving it out
+# does not raise an error; it just quietly makes retrieval worse.
+EMBEDDING_QUERY_PREFIXES: dict[str, str] = {
+    "BAAI/bge-small-en-v1.5": "Represent this sentence for searching relevant passages: ",
+    "intfloat/e5-small-v2": "query: ",
+}
+EMBEDDING_PASSAGE_PREFIXES: dict[str, str] = {
+    "intfloat/e5-small-v2": "passage: ",
+}
+
+
 def get_price(model: str) -> ModelPrice | None:
     """Price for ``model``, or None when there is no entry for it."""
     return MODEL_PRICES.get(model)
