@@ -98,7 +98,10 @@ class Settings(BaseSettings):
     chunk_size_tokens: int = Field(default=220, ge=50)
     chunk_overlap_tokens: int = Field(default=35, ge=0)
     top_k: int = Field(default=6, ge=1)
-    min_similarity: float = Field(default=0.3, ge=0.0, le=1.0)
+    # Low on purpose: it only skips the LLM for clearly unrelated questions.
+    # A short question with a rare word scored 0.067 against its right chunk,
+    # below an off-topic one (0.124); the grounding prompt does the rest.
+    min_similarity: float = Field(default=0.05, ge=0.0, le=1.0)
     history_token_budget: int = Field(default=3000, ge=200)
 
     # Relative to the working directory, which is the project root for both

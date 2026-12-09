@@ -153,7 +153,7 @@ CHROMA_PATH=data/chroma
 CHUNK_SIZE_TOKENS=220            # all-MiniLM-L6-v2 reads only 256 tokens; see Decisions log
 CHUNK_OVERLAP_TOKENS=35
 TOP_K=6
-MIN_SIMILARITY=0.3
+MIN_SIMILARITY=0.05             # a cost filter, not a relevance filter; see Decisions log
 HISTORY_TOKEN_BUDGET=3000
 ```
 
@@ -311,7 +311,7 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 - Day 1: ingestion with page numbers, chunking (220/35), local MiniLM embeddings + ChromaDB, `rag.py` with `[p. N]` citations and not-found, cited chat, skill `add-llm-feature`.
 - Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch). Sidebar usage panel: this session vs all time, spend by feature, latest calls, paid-model price for free calls; `python -m study_assistant.usage` prints the same as text. Skills `cost-check` and `explain-concept`.
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
-- Day 3: `evals/questions.jsonl` (24 answerable + 4 refusals over the 6 sample pages) and `evals/run_eval.py` (retrieval hit rate, top-1 hit rate, judged accuracy, refusals, latency, cost). Baseline (gpt-4o-mini, judge gpt-5-mini, 220/35/top 6): top-1 hit 24/24, accuracy 21/24 (88%), refusals 4/4, 1.5 s and $0.00044 per question. Comparison with 500/75/top 4 in the Decisions log. Results in `evals/results/`.
+- Day 3: `evals/questions.jsonl` (24 answerable + 4 refusals over the 6 sample pages) and `evals/run_eval.py` (retrieval hit rate, top-1 hit rate, judged accuracy, refusals, latency, cost). Latest (gpt-4o-mini, judge gpt-5-mini, 220/35/top 6, MIN_SIMILARITY 0.05): top-1 hit 24/24, accuracy 23/24 (96%), refusals 4/4, 0 false refusals, 1.8 s and $0.00048 per question. Comparison with 500/75/top 4 in the Decisions log. Results in `evals/results/`.
 - Checks: ruff clean, 199 tests pass. Spent so far: about $0.034 against the $2.00 limit.
 
 **Still to do**
@@ -321,8 +321,7 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 **Open problems**
 
 - A public Hugging Face Space would spend my OpenAI credit, and `data/usage_log.jsonl` resets whenever the Space restarts. Decide before deploying.
-- `MIN_SIMILARITY=0.3` refused a real question ("What are grana?", best match 0.067) while the off-topic World Cup question scored 0.124: no threshold separates them. Decide: lower it to 0.05 (grana answered; off-topic questions reach the LLM for ~$0.0002 and the grounding prompt refuses them) or keep 0.3.
-- Set `JUDGE_MODEL=gpt-5-mini` in my own `.env` (the evals so far passed it as `--judge-model`).
+- Set `MIN_SIMILARITY=0.05` in my own `.env` (it still says 0.3; the latest eval passed 0.05 as an environment variable).
 - Claude: keep this section short and current (what's done, what's next, open problems).
 
 ## Decisions log
@@ -355,3 +354,4 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-09: reasoning models get 1,000 tokens of output headroom and `reasoning_effort="low"`. Their hidden thinking comes out of the same cap as the reply, so the judge's 150-token cap could be spent on thinking alone and return nothing. Measured: the judge used 63-299 output tokens per grade.
 - 2026-12-09: chunk-size comparison on the 24 answerable questions, gpt-4o-mini, judge gpt-5-mini. 220/35/top 6: top-1 hit 100%, accuracy 88%, 1 false refusal, 1,181 input tokens and $0.00044 per question. 500/75/top 4 (the original plan): top-1 hit 96%, accuracy 83%, 2 false refusals, 1,672 tokens (+42%) and $0.00053 (+20%). The new miss is exactly the predicted one: Engelmann's experiment sits at the end of page 2, past the 256 tokens MiniLM reads, so it was in no vector at all. Smaller chunks were better on every number and cheaper. Small set: one question is 4 points.
 - 2026-12-09: a similarity threshold is a cost filter, not a relevance filter. "What are grana?" (a real question; a rare word and three words long) scored 0.067 while "Who won the 2018 FIFA World Cup?" scored 0.124, and the right chunk still ranked first. Ranking works when absolute scores do not; the grounding prompt, not the threshold, is what keeps answers on the material.
+- 2026-12-09: MIN_SIMILARITY 0.3 -> 0.05. Same set, same models: accuracy 21/24 -> 23/24, false refusals 1 -> 0 ("What are grana?" answered), refusals still 4/4 because the off-topic question now reaches the LLM and the grounding prompt refuses it, for ~$0.0002. Cost per question $0.00044 -> $0.00048. q23 also flipped to correct although nothing that affects it changed: the judge is a reasoning model run without temperature, so on 24 questions treat +-1 question (4 points) as noise.
