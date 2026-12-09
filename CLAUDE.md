@@ -221,7 +221,7 @@ Tick the boxes as work is finished. About 6–8 focused hours per day.
 - [x] Chat history with token-budget trimming
 - [x] YouTube transcript ingestion, with the paste-transcript fallback
 - [x] Usage panel in the sidebar
-- [ ] Skills created: `cost-check`, `explain-concept`
+- [x] Skills created: `cost-check`, `explain-concept`
 
 **Day 3: Evaluate + ship**
 - [ ] Eval set of 20+ questions and `run_eval.py`
@@ -304,23 +304,21 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Day 1 complete (8/8). Day 2: 5 of 6 done. Day 3: not started.**
+**Day 1 complete (8/8). Day 2 complete (6/6). Day 3: not started.**
 
 **Done**
 
 - Day 1: ingestion with page numbers, chunking (220/35), local MiniLM embeddings + ChromaDB, `rag.py` with `[p. N]` citations and not-found, cited chat, skill `add-llm-feature`.
-- Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch). Sidebar usage panel: this session vs all time, spend by feature, latest calls, paid-model price for free calls; `python -m study_assistant.usage` prints the same as text.
+- Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch). Sidebar usage panel: this session vs all time, spend by feature, latest calls, paid-model price for free calls; `python -m study_assistant.usage` prints the same as text. Skills `cost-check` and `explain-concept`.
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
 - Checks: ruff clean, 188 tests pass. Spent so far: about $0.004 against the $2.00 limit.
 
 **Still to do**
 
-- Day 2: skills `cost-check` and `explain-concept`.
 - Day 3: 20+ eval questions on the sample PDF (at least 3 refusals), `run_eval.py` and a first run; one comparison; deploy; README; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
 
 **Open problems**
 
-- README still says "Day 1 of 3"; update it when Day 2 lands.
 - A public Hugging Face Space would spend my OpenAI credit, and `data/usage_log.jsonl` resets whenever the Space restarts. Decide before deploying.
 - Day 3 choices for me: what to compare (2 chat models, or 2 embedding models / chunk sizes; `bge-small-en-v1.5` is already in the local Hugging Face cache, so it downloads nothing), and which `JUDGE_MODEL` grades the evals (empty means gpt-4o-mini grades its own answers, which is biased).
 - Claude: keep this section short and current (what's done, what's next, open problems).

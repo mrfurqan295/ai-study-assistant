@@ -9,7 +9,22 @@ embedding, retrieval, prompting, structured output and cost tracking are all
 hand-rolled against the plain OpenAI-compatible Chat Completions API, because
 learning what those frameworks hide is the point of the project.
 
-> 🚧 Work in progress — Day 1 of 3. Demo GIF, live link and eval results land on Day 3.
+> 🚧 Work in progress — Day 2 of 3 done. Demo GIF, live link and eval results land on Day 3.
+
+## What it does
+
+- **Chat with your material.** Answers come only from the document, cite the page
+  (`[p. 4]`) or video timestamp (`[12:05]`) they came from, and say
+  *"I couldn't find that in your material"* instead of guessing.
+- **Summary.** A short overview and a detailed study sheet with page references.
+  Long documents are summarised part by part, then combined (map-reduce).
+- **Flashcards and quiz.** Generated as JSON, validated with Pydantic, and sent
+  back to the model once with the error if they don't validate. Quiz options are
+  shuffled in code so the right answer is not always in the same slot.
+- **YouTube.** Paste a link; the transcript is cut into one-minute windows. If
+  YouTube blocks the request (common on cloud servers), paste the transcript instead.
+- **Usage panel.** Tokens, latency and cost for every call, by feature, for this
+  session and all time, against a hard budget limit.
 
 ## Run it locally (Windows PowerShell)
 
@@ -42,6 +57,7 @@ protects `.env`, but it cannot protect a file that is *meant* to be committed:
 ```powershell
 ruff check .
 pytest
+python -m study_assistant.usage       # what the LLM calls have cost so far
 ```
 
 ## Tech stack
