@@ -304,20 +304,29 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Day 1 complete (8/8). Day 2: 0 of 6 done, first item in progress.**
+**Day 1 complete (8/8). Day 2: 0 of 6 done, first item in progress. Day 3: not started.**
+
+**Done**
 
 - Day 1: `ingest.py` (PDF/.txt/.md with page numbers), `chunking.py` (220/35, never crosses a page), local MiniLM embeddings + ChromaDB, `rag.py` with `[p. N]` citations and not-found, upload + cited chat in `app.py`, skill `add-llm-feature`. Verified on the real API with the sample PDF.
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
-- Last commit fa33ee8: ruff clean, 112 tests passing, pushed. Spent so far: about $0.0007 of $2.00.
+- Last code commit fa33ee8, pushed. Re-checked 2026-12-09 with the work in progress below present: ruff clean, 112 tests pass.
+- Spent so far: $0.00072 over 9 logged calls, against the $2.00 limit.
 
-**In progress (uncommitted, NOT tested yet):** `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options), the new schemas (Summary, Flashcard, FlashcardSet, QuizQuestion, Quiz) and 4 prompts (`summary_map`, `summary`, `flashcards`, `quiz`). Ruff passes and it imports; no tests yet, not wired into `app.py`.
+**In progress (uncommitted, NOT tested yet):** `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options), the new schemas (Summary, Flashcard, FlashcardSet, QuizQuestion, Quiz) and 4 prompts (`summary_map`, `summary`, `flashcards`, `quiz`). It imports and passes ruff; no tests yet, not wired into `app.py`.
 
-**Next:** fake-LLM tests for `generators.py`, then Summary/Flashcards/Quiz in `app.py`; then `memory.py`, YouTube + paste fallback, usage panel, skills `cost-check` and `explain-concept`. Then Day 3: 20+ eval questions on the sample PDF (at least 3 refusals), `run_eval.py`, first run.
+**Still to do**
+
+- Day 2: fake-LLM tests for `generators.py`, then Summary/Flashcards/Quiz in `app.py`; `memory.py` (history trimming); YouTube + paste fallback; usage panel; skills `cost-check` and `explain-concept`.
+- Day 3: 20+ eval questions on the sample PDF (at least 3 refusals), `run_eval.py` and a first run; one comparison; deploy; README; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
 
 **Open problems**
 
+- The generators work exists only on this laptop: GitHub has no copy until it is tested and committed.
 - Chat history is never trimmed, so a long conversation grows the prompt every turn. `memory.py` is the fix.
+- README still says "Day 1 of 3"; update it when Day 2 lands.
 - A public Hugging Face Space would spend my OpenAI credit, and `data/usage_log.jsonl` resets whenever the Space restarts. Decide before deploying.
+- Day 3 choices for me: what to compare (2 chat models, or 2 embedding models / chunk sizes; `bge-small-en-v1.5` is already in the local Hugging Face cache, so it downloads nothing), and which `JUDGE_MODEL` grades the evals (empty means gpt-4o-mini grades its own answers, which is biased).
 - Claude: keep this section short and current (what's done, what's next, open problems).
 
 ## Decisions log
