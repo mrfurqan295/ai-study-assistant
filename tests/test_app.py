@@ -2,23 +2,34 @@
 
 These exist because one real bug got through unit tests: the per-call usage
 line rendered during streaming and then vanished on the rerun that refreshes
-the sidebar total. Nothing here touches the network; stream_chat is stubbed.
+the sidebar total. Nothing here touches the network: stream_chat is stubbed,
+the embedding model is fake, and Chroma lives in a temp folder.
 """
 
 from __future__ import annotations
 
+import io
 from collections.abc import Generator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
+from pypdf import PdfWriter
 from streamlit.testing.v1 import AppTest
 
 from study_assistant import llm
+from study_assistant.config import get_settings
+from study_assistant.rag import NOT_FOUND
 from study_assistant.schemas import Usage
+from tests.conftest import FakeEmbeddingModel
 
 APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
+
+NOTES = (
+    b"Photosynthesis turns light into chemical energy.\n\n"
+    b"RuBisCO is the enzyme that fixes carbon dioxide in the Calvin cycle."
+)
 
 
 def _usage(prompt_tokens: int = 40, completion_tokens: int = 2) -> Usage:
@@ -33,38 +44,58 @@ def _usage(prompt_tokens: int = 40, completion_tokens: int = 2) -> Usage:
     )
 
 
-def _fake_stream(
-    _messages: Sequence[dict[str, str]],
-    *,
-    feature: str = "chat",
-    model: str | None = None,
-    temperature: float | None = None,
-    max_tokens: int = 600,
-) -> Generator[str, None, Usage]:
-    """Stand in for llm.stream_chat: two pieces, then a Usage row."""
+class StreamRecorder:
+    """Stands in for llm.stream_chat and remembers what it was sent."""
 
-    def generate() -> Generator[str, None, Usage]:
-        yield "Hello"
-        yield " world"
-        return _usage()
+    def __init__(self, pieces: Sequence[str] = ("Hello", " world [1].")) -> None:
+        self.pieces = list(pieces)
+        self.calls: list[list[dict[str, str]]] = []
 
-    return generate()
+    def __call__(
+        self, messages: Sequence[dict[str, str]], **_kwargs: Any
+    ) -> Generator[str, None, Usage]:
+        self.calls.append(list(messages))
+
+        def generate() -> Generator[str, None, Usage]:
+            yield from self.pieces
+            return _usage()
+
+        return generate()
 
 
 @pytest.fixture
-def app(monkeypatch: pytest.MonkeyPatch) -> AppTest:
-    """app.py with the LLM stubbed out.
+def stream(monkeypatch: pytest.MonkeyPatch, fake_embedder: FakeEmbeddingModel) -> StreamRecorder:
+    recorder = StreamRecorder()
+    monkeypatch.setattr(llm, "stream_chat", recorder)
+    return recorder
 
-    app.py does `from study_assistant.llm import stream_chat`, and AppTest
-    re-executes the script on every run, so patching the attribute here is
-    picked up by that import.
+
+@pytest.fixture
+def app(stream: StreamRecorder) -> AppTest:
+    """app.py with the LLM and the embedding model stubbed out.
+
+    AppTest re-executes the script on every run in this same process, so the
+    patches on the study_assistant modules are what the script sees.
     """
-    monkeypatch.setattr(llm, "stream_chat", _fake_stream)
     return AppTest.from_file(APP_PATH, default_timeout=30)
+
+
+def _upload(app_test: AppTest, name: str = "notes.txt", data: bytes = NOTES) -> AppTest:
+    app_test.sidebar.file_uploader(key="upload").set_value((name, data, "text/plain")).run()
+    return app_test
+
+
+def _ready(app_test: AppTest) -> AppTest:
+    """Started, with the notes uploaded and selected."""
+    app_test.run()
+    return _upload(app_test)
 
 
 def _captions(app_test: AppTest) -> list[str]:
     return [c.value for message in app_test.chat_message for c in message.caption]
+
+
+# --- starting up ------------------------------------------------------------ #
 
 
 def test_the_app_starts_without_an_exception(app: AppTest) -> None:
@@ -73,12 +104,17 @@ def test_the_app_starts_without_an_exception(app: AppTest) -> None:
     assert app.title[0].value.endswith("AI Study Assistant")
 
 
+def test_without_a_document_the_chat_is_disabled_and_explains_why(app: AppTest) -> None:
+    app.run()
+    assert app.chat_input[0].disabled is True
+    assert any("Upload a PDF" in i.value for i in app.info)
+
+
 def test_the_expected_controls_are_present(app: AppTest) -> None:
     app.run()
     assert app.sidebar.slider("temperature").value == 0.3
     assert app.sidebar.slider("max_tokens").value == 600
-    assert app.sidebar.text_area("system_prompt").value
-    assert len(app.chat_input) == 1
+    assert "ONLY the numbered context blocks" in app.sidebar.text_area("system_prompt").value
 
 
 def test_temperature_slider_is_enabled_for_a_normal_model(app: AppTest) -> None:
@@ -90,37 +126,91 @@ def test_temperature_slider_is_disabled_for_a_reasoning_model(
     app: AppTest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A slider that cannot reach the model would be lying to the user."""
-    from study_assistant.config import get_settings
-
     monkeypatch.setenv("LLM_MODEL", "gpt-5-nano")
     get_settings.cache_clear()
     app.run()
     assert app.sidebar.slider("temperature").disabled is True
 
 
-def test_an_answer_shows_its_own_token_and_cost_line(app: AppTest) -> None:
-    """The regression test: this line used to disappear on the rerun."""
+# --- uploading ---------------------------------------------------------------- #
+
+
+def test_uploading_notes_indexes_and_selects_them(app: AppTest) -> None:
+    _ready(app)
+    assert not app.exception
+    assert any("Indexed notes.txt" in s.value for s in app.sidebar.success)
+    assert app.sidebar.selectbox("doc_select").value is not None
+    assert app.chat_input[0].disabled is False
+
+
+def test_a_scanned_pdf_shows_a_friendly_error(app: AppTest) -> None:
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    buffer = io.BytesIO()
+    writer.write(buffer)
+
     app.run()
-    app.chat_input[0].set_value("hello?").run()
+    _upload(app, "scan.pdf", buffer.getvalue())
+    assert not app.exception
+    assert any("no selectable text" in e.value for e in app.sidebar.error)
+    assert app.chat_input[0].disabled is True
+
+
+def test_removing_the_document_returns_to_the_empty_state(app: AppTest) -> None:
+    _ready(app)
+    app.sidebar.button("remove_doc").click().run()
+    assert not app.exception
+    assert app.chat_input[0].disabled is True
+
+
+# --- asking ----------------------------------------------------------------- #
+
+
+def test_an_answer_shows_page_citations_usage_and_sources(app: AppTest) -> None:
+    _ready(app)
+    app.chat_input[0].set_value("Which enzyme fixes carbon dioxide?").run()
 
     assert not app.exception
     assert [m.name for m in app.chat_message] == ["user", "assistant"]
-    assert "Hello world" in " ".join(m.value for m in app.chat_message[1].markdown)
+    answer_text = " ".join(m.value for m in app.chat_message[1].markdown)
+    assert "Hello world [p. 1]." in answer_text
 
     captions = _captions(app)
     assert len(captions) == 1
     assert "40 in + 2 out tokens" in captions[0]
     assert "$0.00004" in captions[0]
 
+    assert app.chat_message[1].expander[0].label == "Sources (1)"
+
+
+def test_the_model_receives_numbered_context_blocks(app: AppTest, stream: StreamRecorder) -> None:
+    _ready(app)
+    app.chat_input[0].set_value("Which enzyme fixes carbon dioxide?").run()
+    sent = stream.calls[0]
+    assert sent[0]["role"] == "system"
+    assert "[1] (p. 1)" in sent[-1]["content"]
+    assert "RuBisCO" in sent[-1]["content"]
+
 
 def test_every_answer_keeps_its_own_usage_line(app: AppTest) -> None:
-    app.run()
-    app.chat_input[0].set_value("first").run()
-    app.chat_input[0].set_value("second").run()
+    """The regression test: this line used to disappear on the rerun."""
+    _ready(app)
+    app.chat_input[0].set_value("carbon dioxide enzyme?").run()
+    app.chat_input[0].set_value("light energy?").run()
 
     assert not app.exception
     assert len(app.chat_message) == 4
     assert len(_captions(app)) == 2
+
+
+def test_follow_up_questions_carry_the_earlier_turns(app: AppTest, stream: StreamRecorder) -> None:
+    _ready(app)
+    app.chat_input[0].set_value("carbon dioxide enzyme?").run()
+    app.chat_input[0].set_value("and light energy?").run()
+    roles = [m["role"] for m in stream.calls[1]]
+    assert roles == ["system", "user", "assistant", "user"]
+    # History holds the page-referenced answer, not stale block numbers.
+    assert stream.calls[1][2]["content"] == "Hello world [p. 1]."
 
 
 def test_estimated_usage_is_labelled_as_such(app: AppTest, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -134,10 +224,24 @@ def test_estimated_usage_is_labelled_as_such(app: AppTest, monkeypatch: pytest.M
         return generate()
 
     monkeypatch.setattr(llm, "stream_chat", estimated_stream)
-    app.run()
-    app.chat_input[0].set_value("hello?").run()
+    _ready(app)
+    app.chat_input[0].set_value("carbon dioxide?").run()
 
     assert "estimated" in _captions(app)[0]
+
+
+def test_an_unrelated_question_is_answered_not_found_without_a_call(
+    app: AppTest, stream: StreamRecorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MIN_SIMILARITY", "0.99")
+    get_settings.cache_clear()
+    _ready(app)
+    app.chat_input[0].set_value("Who won the 2018 World Cup?").run()
+
+    assert not app.exception
+    assert stream.calls == []
+    assert NOT_FOUND in app.chat_message[1].markdown[0].value
+    assert "the model was not called, $0" in _captions(app)[0]
 
 
 def test_a_budget_failure_is_shown_and_the_question_is_not_kept(
@@ -149,8 +253,8 @@ def test_a_budget_failure_is_shown_and_the_question_is_not_kept(
         raise llm.BudgetExceededError("Estimated spend $2.0000 has reached the $2.00 limit.")
 
     monkeypatch.setattr(llm, "stream_chat", refuse)
-    app.run()
-    app.chat_input[0].set_value("expensive question").run()
+    _ready(app)
+    app.chat_input[0].set_value("carbon dioxide?").run()
 
     assert not app.exception
     assert any("reached the $2.00 limit" in e.value for e in app.error)
@@ -158,8 +262,8 @@ def test_a_budget_failure_is_shown_and_the_question_is_not_kept(
 
 
 def test_clear_chat_empties_the_history(app: AppTest) -> None:
-    app.run()
-    app.chat_input[0].set_value("hello?").run()
+    _ready(app)
+    app.chat_input[0].set_value("carbon dioxide?").run()
     assert len(app.chat_message) == 2
 
     app.sidebar.button("clear_chat").click().run()

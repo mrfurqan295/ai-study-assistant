@@ -1,26 +1,18 @@
 """Streamlit UI and nothing else.
 
-Every decision about prompts, cost or retries lives in study_assistant/.
-This file only draws widgets and passes their values along.
+Every decision about prompts, retrieval, cost or retries lives in
+study_assistant/. This file only draws widgets and passes their values along.
 """
 
 from __future__ import annotations
 
 import streamlit as st
 
+from study_assistant import ingest, llm, rag, vector_store
 from study_assistant.config import get_settings
-from study_assistant.llm import (
-    BudgetExceededError,
-    is_reasoning_model,
-    stream_chat,
-    total_spend_usd,
-)
-from study_assistant.schemas import Usage
-
-DEFAULT_SYSTEM_PROMPT = (
-    "You are a concise study assistant. Answer clearly and briefly. "
-    "If you are not sure of something, say so rather than guessing."
-)
+from study_assistant.llm import BudgetExceededError, is_reasoning_model, total_spend_usd
+from study_assistant.prompts import load_prompt
+from study_assistant.schemas import Answer, Usage
 
 st.set_page_config(page_title="AI Study Assistant", page_icon="📚", layout="centered")
 
@@ -29,6 +21,10 @@ try:
 except Exception as exc:  # pragma: no cover - a UI guard, not logic
     st.error(f"Could not load settings. Copy .env.example to .env and fill it in.\n\n{exc}")
     st.stop()
+
+st.session_state.setdefault("messages", [])
+st.session_state.setdefault("active_doc", None)
+st.session_state.setdefault("handled_uploads", set())
 
 
 def usage_line(usage: Usage) -> str:
@@ -41,11 +37,75 @@ def usage_line(usage: Usage) -> str:
     return (line + " · estimated") if usage.estimated else line
 
 
+def show_sources(answer: Answer) -> None:
+    """The cited passages, so the student can check the answer against the source."""
+    if not answer.citations:
+        return
+    with st.expander(f"Sources ({len(answer.citations)})"):
+        for citation in answer.citations:
+            st.markdown(
+                f"**[{citation.number}] {citation.chunk.location}** · "
+                f"similarity {citation.similarity:.2f}"
+            )
+            st.text(citation.chunk.text)
+
+
+def handle_upload(uploaded: st.runtime.uploaded_file_manager.UploadedFile) -> None:
+    """Read, chunk, embed and store an uploaded file, then select it."""
+    try:
+        pages = ingest.load_file(uploaded.name, uploaded.getvalue())
+        with st.spinner(
+            f"Indexing {uploaded.name}... The first upload also loads the embedding model."
+        ):
+            info = rag.index_pages(pages)
+    except ingest.IngestError as exc:
+        st.error(str(exc))
+        return
+    except Exception as exc:  # pragma: no cover - model download or disk failures
+        st.error(f"Could not index {uploaded.name}: {type(exc).__name__}: {exc}")
+        return
+    # Setting a widget's key before the widget is drawn selects that option.
+    st.session_state.doc_select = info.doc_id
+    if info.already_indexed:
+        st.info(f"{info.source} was already indexed ({info.chunks} chunks).")
+    else:
+        st.success(f"Indexed {info.source}: {info.pages} pages, {info.chunks} chunks.")
+
+
 # --------------------------------------------------------------------------- #
 # Sidebar
 # --------------------------------------------------------------------------- #
 
 with st.sidebar:
+    st.subheader("Your material")
+    uploaded = st.file_uploader("Upload a PDF or notes", type=["pdf", "txt", "md"], key="upload")
+    if uploaded is not None and uploaded.file_id not in st.session_state.handled_uploads:
+        # Streamlit reruns this script on every click; index each upload once.
+        st.session_state.handled_uploads.add(uploaded.file_id)
+        handle_upload(uploaded)
+
+    documents = vector_store.list_documents()
+    if st.session_state.get("doc_select") not in documents:
+        st.session_state.pop("doc_select", None)
+    doc_id: str | None = None
+    if documents:
+        doc_id = st.selectbox(
+            "Study from",
+            options=list(documents),
+            format_func=lambda d: documents[d],
+            key="doc_select",
+        )
+        if st.button("Remove this document", key="remove_doc", use_container_width=True):
+            vector_store.delete_document(doc_id)
+            st.session_state.pop("doc_select", None)
+            st.rerun()
+
+    # A conversation belongs to one document; switching starts a fresh one.
+    if doc_id != st.session_state.active_doc:
+        st.session_state.active_doc = doc_id
+        st.session_state.messages = []
+
+    st.divider()
     st.subheader("Model")
     st.caption(f"`{settings.llm_model}` at `{settings.llm_base_url}`")
 
@@ -74,12 +134,14 @@ with st.sidebar:
         help="A hard cap on the answer. The cheapest protection the budget has.",
     )
 
-    system_prompt = st.text_area(
-        "System prompt",
-        value=DEFAULT_SYSTEM_PROMPT,
-        height=130,
-        key="system_prompt",
-    )
+    with st.expander("Advanced: grounding prompt"):
+        system_prompt = st.text_area(
+            "System prompt",
+            value=load_prompt("rag_system"),
+            height=260,
+            key="system_prompt",
+            help="Edit to experiment. The default lives in study_assistant/prompts/.",
+        )
 
     st.divider()
     st.subheader("Budget")
@@ -103,56 +165,71 @@ with st.sidebar:
 # --------------------------------------------------------------------------- #
 
 st.title("📚 AI Study Assistant")
-st.caption(
-    "Day 1: plain chat, to prove the LLM plumbing works. Document upload, "
-    "page citations, flashcards and quizzes come next."
-)
+if doc_id is None:
+    st.info("Upload a PDF, .txt or .md file in the sidebar to start.")
+else:
+    st.caption(
+        f"Answers come only from **{documents[doc_id]}**, with the page each fact came from."
+    )
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-# History carries each answer's Usage, so the cost of a call stays visible
+# History carries each answer's Usage and sources, so they stay visible
 # instead of disappearing on the next rerun.
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
         if message.get("usage") is not None:
             st.caption(usage_line(message["usage"]))
+        if message.get("note"):
+            st.caption(message["note"])
+        if message.get("answer") is not None:
+            show_sources(message["answer"])
 
-if question := st.chat_input("Ask anything...", key="question"):
+question = st.chat_input(
+    "Ask about your material..." if doc_id else "Upload a document first",
+    key="question",
+    disabled=doc_id is None,
+)
+
+if question and doc_id:
+    # Earlier turns, as shown to the user (page references, not block numbers).
+    history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user"):
         st.markdown(question)
 
-    # The system prompt is not stored in history. It is re-applied every turn,
-    # so editing it in the sidebar takes effect on the very next message.
-    payload = [
-        {"role": "system", "content": system_prompt},
-        *({"role": m["role"], "content": m["content"]} for m in st.session_state.messages),
-    ]
-
     with st.chat_message("assistant"):
         slot = st.empty()
-        pieces: list[str] = []
-        usage: Usage | None = None
+        answer: Answer | None = None
+        note: str | None = None
         error: str | None = None
 
         try:
-            # Driving the generator by hand rather than using st.write_stream,
-            # because its return value is the Usage row we want to keep.
-            stream = stream_chat(
-                payload,
-                feature="chat",
-                temperature=temperature,
-                max_tokens=max_tokens,
-            )
-            while True:
-                try:
-                    pieces.append(next(stream))
-                    slot.markdown("".join(pieces))
-                except StopIteration as stop:
-                    usage = stop.value
-                    break
+            prepared = rag.prepare(question, doc_id, history=history, system_prompt=system_prompt)
+            if not prepared.found:
+                answer = rag.not_found_answer(prepared)
+                note = (
+                    f"Best match scored {prepared.best_similarity:.2f}, below "
+                    f"MIN_SIMILARITY {settings.min_similarity:.2f}: the model was not called, $0."
+                )
+            else:
+                # Driving the generator by hand rather than using st.write_stream,
+                # because its return value is the Usage row we want to keep.
+                stream = llm.stream_chat(
+                    prepared.messages,
+                    feature="chat",
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
+                pieces: list[str] = []
+                usage: Usage | None = None
+                while True:
+                    try:
+                        pieces.append(next(stream))
+                        slot.markdown(rag.render_citations("".join(pieces), prepared.retrieved))
+                    except StopIteration as stop:
+                        usage = stop.value
+                        break
+                answer = rag.finalize("".join(pieces), prepared, usage)
         except BudgetExceededError as exc:
             error = str(exc)
         except RuntimeError as exc:
@@ -164,13 +241,20 @@ if question := st.chat_input("Ask anything...", key="question"):
         if error:
             slot.error(error)
 
-    if error:
+    if error or answer is None:
         # Drop the question again so the next attempt starts from a clean turn.
         st.session_state.messages.pop()
     else:
         st.session_state.messages.append(
-            {"role": "assistant", "content": "".join(pieces), "usage": usage}
+            {
+                "role": "assistant",
+                "content": answer.display_text,
+                "usage": answer.usage,
+                "note": note,
+                "answer": answer,
+            }
         )
         # Rerun so the sidebar total includes the call that just happened. The
-        # answer and its usage line survive because both live in history now.
+        # answer, its usage line and its sources survive because all three
+        # live in history now.
         st.rerun()
