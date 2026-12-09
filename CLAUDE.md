@@ -220,7 +220,7 @@ Tick the boxes as work is finished. About 6–8 focused hours per day.
 - [x] Flashcards and quiz with structured output, plus retry on invalid JSON
 - [x] Chat history with token-budget trimming
 - [x] YouTube transcript ingestion, with the paste-transcript fallback
-- [ ] Usage panel in the sidebar
+- [x] Usage panel in the sidebar
 - [ ] Skills created: `cost-check`, `explain-concept`
 
 **Day 3: Evaluate + ship**
@@ -304,18 +304,18 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Day 1 complete (8/8). Day 2: 4 of 6 done. Day 3: not started.**
+**Day 1 complete (8/8). Day 2: 5 of 6 done. Day 3: not started.**
 
 **Done**
 
 - Day 1: ingestion with page numbers, chunking (220/35), local MiniLM embeddings + ChromaDB, `rag.py` with `[p. N]` citations and not-found, cited chat, skill `add-llm-feature`.
-- Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch).
+- Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch). Sidebar usage panel: this session vs all time, spend by feature, latest calls, paid-model price for free calls; `python -m study_assistant.usage` prints the same as text.
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
-- Checks: ruff clean, 176 tests pass. Spent so far: about $0.004 against the $2.00 limit.
+- Checks: ruff clean, 188 tests pass. Spent so far: about $0.004 against the $2.00 limit.
 
 **Still to do**
 
-- Day 2: usage panel; skills `cost-check` and `explain-concept`.
+- Day 2: skills `cost-check` and `explain-concept`.
 - Day 3: 20+ eval questions on the sample PDF (at least 3 refusals), `run_eval.py` and a first run; one comparison; deploy; README; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
 
 **Open problems**

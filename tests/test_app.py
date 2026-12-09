@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import io
 from collections.abc import Generator, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -492,3 +492,55 @@ def test_a_budget_refusal_on_a_generator_is_shown(
 
     assert not app.exception
     assert any("reached the $2.00 limit" in e.value for e in app.tabs[2].error)
+
+
+# --- usage panel ------------------------------------------------------------- #
+
+
+def _log_call(feature: str, *, model: str = "gpt-4o-mini", minutes_ago: int = 0) -> None:
+    llm.log_usage(
+        Usage(
+            timestamp=datetime.now(UTC) - timedelta(minutes=minutes_ago),
+            feature=feature,
+            model=model,
+            prompt_tokens=1000,
+            completion_tokens=100,
+            latency_ms=900,
+            cost_usd=llm.cost_usd(model, 1000, 100),
+        )
+    )
+
+
+def _metric(app_test: AppTest, label: str) -> Any:
+    return next(m for m in app_test.sidebar.metric if m.label == label)
+
+
+def test_the_usage_panel_starts_empty(app: AppTest) -> None:
+    app.run()
+    assert _metric(app, "This session").value == "$0.0000"
+    assert _metric(app, "All time").value == "$0.0000"
+    assert any("No LLM calls yet" in c.value for c in app.sidebar.caption)
+
+
+def test_this_session_counts_only_calls_since_the_app_opened(app: AppTest) -> None:
+    _log_call("chat", minutes_ago=60)  # yesterday's work
+    app.run()
+    _log_call("quiz")
+    app.run()
+
+    assert not app.exception
+    assert _metric(app, "This session").value == "$0.0002"
+    assert "1 calls" in _metric(app, "This session").delta
+    assert _metric(app, "All time").value == "$0.0004"
+    by_feature = app.sidebar.dataframe[0].value
+    assert sorted(by_feature["feature"]) == ["chat", "quiz"]
+    assert len(app.sidebar.dataframe[1].value) == 2  # latest calls
+
+
+def test_free_model_calls_show_what_they_would_cost_on_a_paid_model(app: AppTest) -> None:
+    _log_call("chat", model="llama-3.1-8b-instant")
+    app.run()
+    assert any(
+        "1 calls ran on a free or unpriced model" in c.value and "$0.0002" in c.value
+        for c in app.sidebar.caption
+    )

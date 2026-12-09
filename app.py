@@ -7,12 +7,13 @@ study_assistant/. This file only draws widgets and passes their values along.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import streamlit as st
 
-from study_assistant import generators, ingest, llm, rag, vector_store
-from study_assistant.config import get_settings
+from study_assistant import generators, ingest, llm, rag, usage, vector_store
+from study_assistant.config import REFERENCE_MODEL, get_settings
 from study_assistant.llm import (
     BudgetExceededError,
     StructuredOutputError,
@@ -36,6 +37,8 @@ st.session_state.setdefault("handled_uploads", set())
 # doc_id -> {"summary" | "flashcards" | "quiz": (result, Usage)}. Kept per
 # document, so switching documents and back does not pay for them twice.
 st.session_state.setdefault("study", {})
+# The usage panel's "this session" counts calls logged after this moment.
+st.session_state.setdefault("session_started", datetime.now(UTC))
 
 
 def usage_line(usage: Usage) -> str:
@@ -160,6 +163,58 @@ def show_quiz(quiz: Quiz, usage: Usage) -> None:
                 st.error(f"Not quite: it is **{question.answer}**. {question.explanation}{where}")
 
 
+def show_usage_panel() -> None:
+    """Spend this session and overall, by feature, and the latest calls."""
+    st.subheader("Usage")
+    log = usage.load_usage()
+    session = usage.totals([u for u in log if u.timestamp >= st.session_state.session_started])
+    # The budget guard's own number, so the panel and the guard never disagree.
+    spent = total_spend_usd()
+    remaining = max(settings.budget_limit_usd - spent, 0.0)
+
+    left, right = st.columns(2)
+    left.metric(
+        "This session",
+        f"${session.cost_usd:.4f}",
+        delta=f"{session.calls} calls",
+        delta_color="off",
+    )
+    right.metric("All time", f"${spent:.4f}", delta=f"${remaining:.4f} left", delta_color="off")
+    st.progress(min(spent / settings.budget_limit_usd, 1.0) if settings.budget_limit_usd else 0.0)
+    st.caption(
+        f"Warns at ${settings.budget_warn_usd:.2f}, refuses new calls at "
+        f"${settings.budget_limit_usd:.2f}. Totals come from the usage log."
+    )
+
+    overall = usage.totals(log)
+    if overall.unpriced_calls:
+        # A free provider logs $0; this is what the same tokens cost on a paid model.
+        st.caption(
+            f"{overall.unpriced_calls} calls ran on a free or unpriced model. On "
+            f"{REFERENCE_MODEL} all calls so far would cost ${overall.reference_cost_usd:.4f}."
+        )
+    if not log:
+        st.caption("No LLM calls yet.")
+        return
+    with st.expander("By feature"):
+        groups = usage.totals_by(log, key=lambda u: u.feature)
+        st.dataframe(usage.table_rows(groups, "feature"), hide_index=True)
+    with st.expander("Latest calls"):
+        latest = [
+            {
+                "time": u.timestamp.astimezone().strftime("%H:%M:%S"),
+                "feature": u.feature,
+                "model": u.model,
+                "in": u.prompt_tokens,
+                "out": u.completion_tokens,
+                "ms": u.latency_ms,
+                "cost $": round(u.cost_usd, 5),
+            }
+            for u in reversed(log[-10:])
+        ]
+        st.dataframe(latest, hide_index=True)
+
+
 # --------------------------------------------------------------------------- #
 # Sidebar
 # --------------------------------------------------------------------------- #
@@ -255,15 +310,7 @@ with st.sidebar:
         )
 
     st.divider()
-    st.subheader("Budget")
-    spent = total_spend_usd()
-    remaining = max(settings.budget_limit_usd - spent, 0.0)
-    st.metric("Estimated spend", f"${spent:.5f}", delta=f"${remaining:.5f} left")
-    st.progress(min(spent / settings.budget_limit_usd, 1.0) if settings.budget_limit_usd else 0.0)
-    st.caption(
-        f"Warns at ${settings.budget_warn_usd:.2f}, refuses new calls at "
-        f"${settings.budget_limit_usd:.2f}. Totals come from the usage log."
-    )
+    show_usage_panel()
 
     st.divider()
     if st.button("Clear chat", use_container_width=True, key="clear_chat"):
