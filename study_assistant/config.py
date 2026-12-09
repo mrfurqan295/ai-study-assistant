@@ -104,6 +104,10 @@ class Settings(BaseSettings):
     min_similarity: float = Field(default=0.05, ge=0.0, le=1.0)
     history_token_budget: int = Field(default=3000, ge=200)
 
+    # On a shared server (a public Hugging Face Space) every visitor uses the
+    # same index. True shows each visitor only the documents they added.
+    public_demo: bool = False
+
     # Relative to the working directory, which is the project root for both
     # `streamlit run app.py` and `pytest`.
     data_dir: Path = Path("data")

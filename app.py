@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import streamlit as st
@@ -23,6 +24,9 @@ from study_assistant.llm import (
 from study_assistant.prompts import load_prompt
 from study_assistant.schemas import Answer, FlashcardSet, Page, Quiz, Summary, Usage
 
+# Six pages of original notes, shipped with the app so anyone can try it.
+SAMPLE_PDF = Path(__file__).parent / "evals" / "docs" / "photosynthesis_notes.pdf"
+
 st.set_page_config(page_title="AI Study Assistant", page_icon="📚", layout="centered")
 
 try:
@@ -34,6 +38,8 @@ except Exception as exc:  # pragma: no cover - a UI guard, not logic
 st.session_state.setdefault("messages", [])
 st.session_state.setdefault("active_doc", None)
 st.session_state.setdefault("handled_uploads", set())
+# Documents this visitor added; in PUBLIC_DEMO mode the only ones they see.
+st.session_state.setdefault("my_docs", set())
 # doc_id -> {"summary" | "flashcards" | "quiz": (result, Usage)}. Kept per
 # document, so switching documents and back does not pay for them twice.
 st.session_state.setdefault("study", {})
@@ -82,6 +88,7 @@ def add_document(name: str, load: Callable[[], list[Page]]) -> None:
         return
     # Setting a widget's key before the widget is drawn selects that option.
     st.session_state.doc_select = info.doc_id
+    st.session_state.my_docs.add(info.doc_id)
     if info.already_indexed:
         st.info(f"{info.source} was already indexed ({info.chunks} chunks).")
     else:
@@ -221,6 +228,10 @@ def show_usage_panel() -> None:
 
 with st.sidebar:
     st.subheader("Your material")
+    if st.button("Try the sample notes", key="sample", use_container_width=True):
+        add_document(
+            "the sample notes", lambda: ingest.load_file(SAMPLE_PDF.name, SAMPLE_PDF.read_bytes())
+        )
     uploaded = st.file_uploader("Upload a PDF or notes", type=["pdf", "txt", "md"], key="upload")
     if uploaded is not None and uploaded.file_id not in st.session_state.handled_uploads:
         # Streamlit reruns this script on every click; index each upload once.
@@ -251,6 +262,9 @@ with st.sidebar:
                 st.warning("Paste the transcript text first.")
 
     documents = vector_store.list_documents()
+    if settings.public_demo:
+        # Shared index: never list another visitor's notes.
+        documents = {d: name for d, name in documents.items() if d in st.session_state.my_docs}
     if st.session_state.get("doc_select") not in documents:
         st.session_state.pop("doc_select", None)
     doc_id: str | None = None
@@ -262,7 +276,11 @@ with st.sidebar:
             key="doc_select",
         )
         if st.button("Remove this document", key="remove_doc", use_container_width=True):
-            vector_store.delete_document(doc_id)
+            if settings.public_demo:
+                # Another visitor may have added the same file; only hide it here.
+                st.session_state.my_docs.discard(doc_id)
+            else:
+                vector_store.delete_document(doc_id)
             st.session_state.pop("doc_select", None)
             st.rerun()
 

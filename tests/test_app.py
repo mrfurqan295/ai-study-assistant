@@ -544,3 +544,37 @@ def test_free_model_calls_show_what_they_would_cost_on_a_paid_model(app: AppTest
         "1 calls ran on a free or unpriced model" in c.value and "$0.0002" in c.value
         for c in app.sidebar.caption
     )
+
+
+# --- public demo mode -------------------------------------------------------- #
+
+
+def test_the_sample_notes_button_loads_the_sample_pdf(app: AppTest) -> None:
+    app.run()
+    app.sidebar.button(key="sample").click().run()
+    assert not app.exception
+    assert any("photosynthesis_notes.pdf" in s.value for s in app.sidebar.success)
+    assert app.chat_input[0].disabled is False
+
+
+def test_a_public_demo_hides_other_visitors_documents(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from study_assistant import rag
+    from study_assistant.schemas import Page
+
+    rag.index_pages([Page(doc_id="someone-else", source="private.txt", page=1, text="secret")])
+    monkeypatch.setenv("PUBLIC_DEMO", "true")
+    get_settings.cache_clear()
+
+    app.run()
+    assert app.chat_input[0].disabled is True  # the other visitor's file is not listed
+    _upload(app)
+    assert app.sidebar.selectbox("doc_select").options == ["notes.txt"]
+
+    app.sidebar.button("remove_doc").click().run()
+    assert app.chat_input[0].disabled is True
+    # Hidden for this visitor, but still there for whoever else added it.
+    from study_assistant import vector_store
+
+    assert vector_store.has_document("someone-else")

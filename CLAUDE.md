@@ -229,7 +229,7 @@ Tick the boxes as work is finished. About 6–8 focused hours per day.
 - [ ] Deploy to Hugging Face Spaces
 - [ ] README: problem, demo GIF, live link, architecture diagram (Mermaid), eval results table, tech stack, how to run, lessons learned
 - [ ] LinkedIn post with a short demo video
-- [ ] Skills created: `run-evals`, `ship-project`, `linkedin-post`
+- [x] Skills created: `run-evals`, `ship-project`, `linkedin-post`
 
 **Stretch goals (only after Day 3 is done)**
 - [ ] Read photos of handwritten notes with a vision model
@@ -304,7 +304,7 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Day 1 complete (8/8). Day 2 complete (6/6). Day 3: 2 of 6 done (evals + comparison).**
+**Day 1 complete (8/8). Day 2 complete (6/6). Day 3: 3 of 6 done; the other 3 are written and wait only on my steps (deploy, GIF, posting).**
 
 **Done**
 
@@ -312,15 +312,16 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 - Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch). Sidebar usage panel: this session vs all time, spend by feature, latest calls, paid-model price for free calls; `python -m study_assistant.usage` prints the same as text. Skills `cost-check` and `explain-concept`.
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
 - Day 3: `evals/questions.jsonl` (24 answerable + 4 refusals over the 6 sample pages) and `evals/run_eval.py` (retrieval hit rate, top-1 hit rate, judged accuracy, refusals, latency, cost). Latest (gpt-4o-mini, judge gpt-5-mini, 220/35/top 6, MIN_SIMILARITY 0.05): top-1 hit 24/24, accuracy 23/24 (96%), refusals 4/4, 0 false refusals, 1.8 s and $0.00048 per question. Comparison with 500/75/top 4 in the Decisions log. Results in `evals/results/`.
-- Checks: ruff clean, 199 tests pass. Spent so far: about $0.034 against the $2.00 limit.
+- Ship prep: README rewritten (problem, Mermaid diagram, results table, lessons, deploy), `Dockerfile` + `.dockerignore` for a Docker Space, `PUBLIC_DEMO=true` shows each visitor only their own documents, **Try the sample notes** button, LinkedIn draft in `docs/linkedin_post.md`, skills `run-evals`, `ship-project`, `linkedin-post`.
+- Checks: ruff clean, 201 tests pass. Spent so far: about $0.047 against the $2.00 limit.
 
 **Still to do**
 
-- Day 3: README with the results table; deploy; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
+- My steps: create the Hugging Face Space and push (see the `ship-project` skill), record the demo GIF/video, then add the live link to README and the post, and publish the post.
 
 **Open problems**
 
-- A public Hugging Face Space would spend my OpenAI credit, and `data/usage_log.jsonl` resets whenever the Space restarts. Decide before deploying.
+- A public Space spends my OpenAI credit, and `data/usage_log.jsonl` (the budget guard's count) resets whenever the Space restarts. Decided: a separate OpenAI key with its own spending limit as the Space secret, plus a low `BUDGET_LIMIT_USD` variable.
 - Set `MIN_SIMILARITY=0.05` in my own `.env` (it still says 0.3; the latest eval passed 0.05 as an environment variable).
 - Claude: keep this section short and current (what's done, what's next, open problems).
 
@@ -355,3 +356,4 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-09: chunk-size comparison on the 24 answerable questions, gpt-4o-mini, judge gpt-5-mini. 220/35/top 6: top-1 hit 100%, accuracy 88%, 1 false refusal, 1,181 input tokens and $0.00044 per question. 500/75/top 4 (the original plan): top-1 hit 96%, accuracy 83%, 2 false refusals, 1,672 tokens (+42%) and $0.00053 (+20%). The new miss is exactly the predicted one: Engelmann's experiment sits at the end of page 2, past the 256 tokens MiniLM reads, so it was in no vector at all. Smaller chunks were better on every number and cheaper. Small set: one question is 4 points.
 - 2026-12-09: a similarity threshold is a cost filter, not a relevance filter. "What are grana?" (a real question; a rare word and three words long) scored 0.067 while "Who won the 2018 FIFA World Cup?" scored 0.124, and the right chunk still ranked first. Ranking works when absolute scores do not; the grounding prompt, not the threshold, is what keeps answers on the material.
 - 2026-12-09: MIN_SIMILARITY 0.3 -> 0.05. Same set, same models: accuracy 21/24 -> 23/24, false refusals 1 -> 0 ("What are grana?" answered), refusals still 4/4 because the off-topic question now reaches the LLM and the grounding prompt refuses it, for ~$0.0002. Cost per question $0.00044 -> $0.00048. q23 also flipped to correct although nothing that affects it changed: the judge is a reasoning model run without temperature, so on 24 questions treat +-1 question (4 points) as noise.
+- 2026-12-09: `PUBLIC_DEMO=true` on the Space shows each visitor only the documents they added, and "Remove" only hides a document for that visitor. A deployed app has one shared Chroma index, so without it visitor B would see visitor A's uploaded notes in the document list.

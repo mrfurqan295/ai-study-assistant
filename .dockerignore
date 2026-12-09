@@ -1,0 +1,10 @@
+# Never send secrets or local state into the image.
+.env
+.venv/
+data/
+.git/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.claude/settings.local.json

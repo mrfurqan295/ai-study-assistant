@@ -6,9 +6,9 @@
 # the CUDA build from PyPI (~2.4 GB instead of ~250 MB). We embed on CPU only.
 #   pip install torch --index-url https://download.pytorch.org/whl/cpu
 #
-# DEPLOY NOTE (Day 3): on Linux the same problem is worse, because PyPI's torch
-# drags in the nvidia-* CUDA packages. For Hugging Face Spaces, add the CPU
-# index to this file before deploying.
+# DEPLOY NOTE: on Linux the same problem is worse, because PyPI's torch drags
+# in the nvidia-* CUDA packages. The Dockerfile installs CPU torch first for
+# exactly this reason; keep that order if you change it.
 
 # --- LLM: OpenAI-compatible Chat Completions API. Provider is set in .env, ---
 # --- so switching to Gemini/Groq/OpenRouter/Ollama needs no code change.   ---
