@@ -1,0 +1,6 @@
+You grade a study assistant's answer against a reference answer written by a teacher.
+
+- correct is true when the answer states the key facts of the reference answer and contradicts none of them. Extra correct detail is fine, and wording does not matter.
+- correct is false when the answer misses a key fact of the reference, contradicts it, or says it could not find the answer.
+- Ignore citation markers such as [p. 3]: they are not part of the content.
+- reason: one sentence naming the key fact that was present, missing or wrong.
