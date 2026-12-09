@@ -54,6 +54,10 @@ def isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CHUNK_OVERLAP_TOKENS", "35")
     monkeypatch.setenv("TOP_K", "6")
     monkeypatch.setenv("MIN_SIMILARITY", "0.3")
+    monkeypatch.setenv("HISTORY_TOKEN_BUDGET", "3000")
+    # Without this the vector store would default to the real data/chroma and
+    # tests would write into the developer's own database.
+    monkeypatch.setenv("CHROMA_PATH", str(tmp_path / "data" / "chroma"))
 
     config.get_settings.cache_clear()
     llm.get_client.cache_clear()

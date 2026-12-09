@@ -150,9 +150,9 @@ JUDGE_MODEL=                # optional model for evals; empty = use LLM_MODEL
 
 EMBEDDING_MODEL=all-MiniLM-L6-v2
 CHROMA_PATH=data/chroma
-CHUNK_SIZE_TOKENS=500
-CHUNK_OVERLAP_TOKENS=75
-TOP_K=4
+CHUNK_SIZE_TOKENS=220            # all-MiniLM-L6-v2 reads only 256 tokens; see Decisions log
+CHUNK_OVERLAP_TOKENS=35
+TOP_K=6
 MIN_SIMILARITY=0.3
 HISTORY_TOKEN_BUDGET=3000
 ```
