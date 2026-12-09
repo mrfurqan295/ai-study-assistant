@@ -1,7 +1,6 @@
 """Pydantic models for data that moves between modules.
 
-More models (Citation, Answer, Flashcard, QuizQuestion) arrive as their
-features are built.
+More models (Flashcard, QuizQuestion, ...) arrive as their features are built.
 """
 
 from __future__ import annotations
@@ -94,3 +93,27 @@ class RetrievedChunk(BaseModel):
     chunk: Chunk
     # Cosine similarity: 1.0 means the same direction, 0.0 means unrelated.
     similarity: float
+
+
+class Citation(BaseModel):
+    """A context block the answer actually cited, by its [n] number."""
+
+    number: int
+    chunk: Chunk
+    similarity: float
+
+
+class Answer(BaseModel):
+    """A grounded answer plus everything needed to show where it came from."""
+
+    # The model's reply as written, with [n] block numbers.
+    text: str
+    # The same reply with [n] turned into page references such as [p. 4].
+    display_text: str
+    # False when the material did not contain the answer.
+    found: bool
+    citations: list[Citation] = []
+    # Every chunk that was put in front of the model, cited or not.
+    retrieved: list[RetrievedChunk] = []
+    # None when no LLM call was made (nothing relevant was retrieved).
+    usage: Usage | None = None

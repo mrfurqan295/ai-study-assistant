@@ -1,0 +1,5 @@
+Context blocks from the student's material:
+
+{context}
+
+Question: {question}
