@@ -304,20 +304,19 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Done - Day 1, 3 of 8 items**
+**Day 1 complete (8/8). Day 2: 0 of 6 done, first item in progress.**
 
-- Setup: uv venv on Python 3.12.14 (system python is 3.14, too new), pinned `requirements.txt`, ruff + pytest. `.venv` 1.32 GB, 24 GB free on C:.
-- Secrets: my real key lives in `.env` only (gitignored, never committed, never read by Claude). `.githooks/pre-commit` blocks any commit whose staged content matches an API-key shape; the key that once reached `.env.example` was rotated.
-- Git: `gh auth login` + `gh auth setup-git` done, so pushes need no password. 6 commits on `main`, in sync with the public repo https://github.com/mrfurqan295/ai-study-assistant.
-- `config.py`, `schemas.py` (Usage), `prompts/` loader, `llm.py`: chat, streaming, retries with backoff, structured output with one retry, usage and cost logging, budget guard. Verified on the real API with `gpt-4o-mini` - chat, streaming (real usage returned, not estimated) and structured output all work.
-- `app.py`: streaming Streamlit chat with a system prompt, temperature and max-tokens controls, a per-answer token/latency/cost line, and a sidebar budget meter.
-- Checks: `ruff check .` and `ruff format --check .` clean, 44 tests passing in about 18 s. Spent so far: $0.0001 of $2.00.
+- Day 1: `ingest.py` (PDF/.txt/.md with page numbers), `chunking.py` (220/35, never crosses a page), local MiniLM embeddings + ChromaDB, `rag.py` with `[p. N]` citations and not-found, upload + cited chat in `app.py`, skill `add-llm-feature`. Verified on the real API with the sample PDF.
+- Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
+- Last commit fa33ee8: ruff clean, 112 tests passing, pushed. Spent so far: about $0.0007 of $2.00.
 
-**Next:** `ingest.py` - PDF and text ingestion with page numbers. Needs a 2-3 page sample PDF to test against. After that: chunking with overlap, embeddings + ChromaDB, then answers with citations.
+**In progress (uncommitted, NOT tested yet):** `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options), the new schemas (Summary, Flashcard, FlashcardSet, QuizQuestion, Quiz) and 4 prompts (`summary_map`, `summary`, `flashcards`, `quiz`). Ruff passes and it imports; no tests yet, not wired into `app.py`.
+
+**Next:** fake-LLM tests for `generators.py`, then Summary/Flashcards/Quiz in `app.py`; then `memory.py`, YouTube + paste fallback, usage panel, skills `cost-check` and `explain-concept`. Then Day 3: 20+ eval questions on the sample PDF (at least 3 refusals), `run_eval.py`, first run.
 
 **Open problems**
 
-- Chat history is never trimmed, so a long conversation grows the prompt every turn. `memory.py` is the Day 2 fix.
+- Chat history is never trimmed, so a long conversation grows the prompt every turn. `memory.py` is the fix.
 - A public Hugging Face Space would spend my OpenAI credit, and `data/usage_log.jsonl` resets whenever the Space restarts. Decide before deploying.
 - Claude: keep this section short and current (what's done, what's next, open problems).
 
