@@ -32,7 +32,14 @@ def get_model(name: str) -> SentenceTransformer:
     from sentence_transformers import SentenceTransformer
 
     logger.info("Loading embedding model %s", name)
-    return SentenceTransformer(name, device="cpu")
+    try:
+        # From the local cache, without asking the Hugging Face Hub whether
+        # the model changed. On a slow connection those checks cost ~105 s on
+        # every start, for a model that was already on disk.
+        return SentenceTransformer(name, device="cpu", local_files_only=True)
+    except OSError:
+        logger.info("%s is not cached yet; downloading it", name)
+        return SentenceTransformer(name, device="cpu")
 
 
 def embed_texts(texts: Sequence[str]) -> list[list[float]]:

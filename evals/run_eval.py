@@ -26,7 +26,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from study_assistant import ingest, llm, rag
+from study_assistant import embeddings, ingest, llm, rag
 from study_assistant.config import get_settings
 from study_assistant.prompts import load_prompt, render_prompt
 from study_assistant.schemas import Answer
@@ -75,6 +75,8 @@ class EvalRow(BaseModel):
     best_similarity: float
     # None for refusal questions: there is no right page to find.
     retrieval_hit: bool | None
+    # 1-based rank of the first chunk from an expected page; None if none.
+    hit_rank: int | None = None
     correct: bool
     reason: str
     latency_ms: int
@@ -89,6 +91,9 @@ class EvalSummary(BaseModel):
     answerable: int
     refusal_questions: int
     retrieval_hits: int
+    # The best-ranked chunk came from an expected page. With few chunks per
+    # document, top-k retrieval nearly always hits somewhere; rank 1 does not.
+    top1_hits: int = 0
     correct_answers: int
     correct_refusals: int
     # Answerable questions the app refused: grounding too strict or retrieval missed.
@@ -102,6 +107,10 @@ class EvalSummary(BaseModel):
     @property
     def retrieval_hit_rate(self) -> float:
         return self.retrieval_hits / self.answerable if self.answerable else 0.0
+
+    @property
+    def top1_hit_rate(self) -> float:
+        return self.top1_hits / self.answerable if self.answerable else 0.0
 
     @property
     def answer_accuracy(self) -> float:
@@ -194,6 +203,10 @@ def run_question(question: EvalQuestion, doc_id: str, *, model: str, judge_model
     judgement, judge_cost = grade(question, answer, judge_model=judge_model)
 
     retrieved_pages = [hit.chunk.page for hit in answer.retrieved]
+    hit_rank = next(
+        (rank for rank, page in enumerate(retrieved_pages, 1) if page in question.expected_pages),
+        None,
+    )
     usage = answer.usage
     return EvalRow(
         id=question.id,
@@ -210,6 +223,7 @@ def run_question(question: EvalQuestion, doc_id: str, *, model: str, judge_model
             if question.answerable
             else None
         ),
+        hit_rank=hit_rank,
         correct=judgement.correct,
         reason=judgement.reason,
         latency_ms=latency_ms,
@@ -229,6 +243,7 @@ def summarize(rows: Sequence[EvalRow]) -> EvalSummary:
         answerable=len(answerable),
         refusal_questions=len(refusals),
         retrieval_hits=sum(bool(r.retrieval_hit) for r in answerable),
+        top1_hits=sum(r.hit_rank == 1 for r in answerable),
         correct_answers=sum(r.correct for r in answerable),
         correct_refusals=sum(r.correct for r in refusals),
         false_refusals=sum(r.refused for r in answerable),
@@ -245,6 +260,9 @@ def run(
 ) -> EvalRun:
     started = datetime.now(UTC)
     doc_ids = index_docs(questions)
+    # Load the embedding model before the clock starts: otherwise the first
+    # question's latency includes a one-time load of 20 s or more.
+    embeddings.embed_query("warm-up")
     rows = []
     for number, question in enumerate(questions, start=1):
         logger.info("[%d/%d] %s", number, len(questions), question.id)
@@ -303,6 +321,7 @@ def format_summary(result: EvalRun) -> str:
         f"Model {result.model}, judge {result.judge_model}, "
         f"chunks {c['chunk_size_tokens']}/{c['chunk_overlap_tokens']}, top_k {c['top_k']}",
         f"Retrieval hit rate  {s.retrieval_hits:>3}/{s.answerable:<3} {s.retrieval_hit_rate:>5.0%}",
+        f"Top-1 hit rate      {s.top1_hits:>3}/{s.answerable:<3} {s.top1_hit_rate:>5.0%}",
         f"Answer accuracy     {s.correct_answers:>3}/{s.answerable:<3} {s.answer_accuracy:>5.0%}",
         f"Correct refusals    {s.correct_refusals:>3}/{s.refusal_questions:<3} "
         f"{s.refusal_accuracy:>5.0%}",

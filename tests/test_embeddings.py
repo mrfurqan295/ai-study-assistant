@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 
 import numpy as np
 import pytest
@@ -65,3 +66,46 @@ def test_texts_within_the_limit_are_quiet(caplog: pytest.LogCaptureFixture) -> N
     with caplog.at_level(logging.WARNING, logger="study_assistant.embeddings"):
         assert embeddings.warn_if_truncated(FakeEmbeddingModel(), ["short text"]) == 0
     assert caplog.text == ""
+
+
+# --- loading the model -------------------------------------------------------- #
+
+
+class _RecordingLoader:
+    """Stands in for SentenceTransformer; optionally behaves as if not cached."""
+
+    def __init__(self, cached: bool) -> None:
+        self.cached = cached
+        self.calls: list[dict] = []
+
+    def __call__(self, name: str, **kwargs: object) -> str:
+        self.calls.append(kwargs)
+        if kwargs.get("local_files_only") and not self.cached:
+            raise OSError("couldn't find them in the cached files")
+        return f"model:{name}"
+
+
+@pytest.fixture
+def loader(monkeypatch: pytest.MonkeyPatch) -> Iterator[_RecordingLoader]:
+    """A fake sentence_transformers module, so these tests never import PyTorch."""
+    import sys
+    from types import SimpleNamespace
+
+    fake = _RecordingLoader(cached=True)
+    monkeypatch.setitem(
+        sys.modules, "sentence_transformers", SimpleNamespace(SentenceTransformer=fake)
+    )
+    embeddings.get_model.cache_clear()
+    yield fake
+    embeddings.get_model.cache_clear()
+
+
+def test_a_cached_model_loads_without_asking_the_hub(loader: _RecordingLoader) -> None:
+    assert embeddings.get_model("all-MiniLM-L6-v2") == "model:all-MiniLM-L6-v2"
+    assert loader.calls == [{"device": "cpu", "local_files_only": True}]
+
+
+def test_a_model_not_cached_yet_is_downloaded(loader: _RecordingLoader) -> None:
+    loader.cached = False
+    assert embeddings.get_model("BAAI/bge-small-en-v1.5") == "model:BAAI/bge-small-en-v1.5"
+    assert loader.calls == [{"device": "cpu", "local_files_only": True}, {"device": "cpu"}]

@@ -99,6 +99,8 @@ def test_a_run_measures_retrieval_answers_and_refusals(docs: Path, stub: LlmStub
 
     assert (s.answerable, s.refusal_questions) == (2, 1)
     assert s.retrieval_hits == 1  # a2's expected page 2 does not exist
+    assert s.top1_hits == 1 and result.rows[0].hit_rank == 1
+    assert result.rows[1].hit_rank is None
     assert s.correct_answers == 1 and s.false_refusals == 1
     assert s.correct_refusals == 1
     assert s.answer_cost_usd > 0 and s.judge_cost_usd > 0

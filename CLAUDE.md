@@ -304,18 +304,19 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Day 1 complete (8/8). Day 2 complete (6/6). Day 3: not started.**
+**Day 1 complete (8/8). Day 2 complete (6/6). Day 3: eval harness built; first full run waits on two choices below.**
 
 **Done**
 
 - Day 1: ingestion with page numbers, chunking (220/35), local MiniLM embeddings + ChromaDB, `rag.py` with `[p. N]` citations and not-found, cited chat, skill `add-llm-feature`.
 - Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch). Sidebar usage panel: this session vs all time, spend by feature, latest calls, paid-model price for free calls; `python -m study_assistant.usage` prints the same as text. Skills `cost-check` and `explain-concept`.
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
-- Checks: ruff clean, 188 tests pass. Spent so far: about $0.004 against the $2.00 limit.
+- Day 3: `evals/questions.jsonl` (24 answerable + 4 refusals over the 6 sample pages) and `evals/run_eval.py` (retrieval hit rate, top-1 hit rate, judged accuracy, refusals, latency, cost). A 3-question smoke run on the real API: 3/3, $0.0009.
+- Checks: ruff clean, 198 tests pass. Spent so far: about $0.004 against the $2.00 limit.
 
 **Still to do**
 
-- Day 3: 20+ eval questions on the sample PDF (at least 3 refusals), `run_eval.py` and a first run; one comparison; deploy; README; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
+- Day 3: first full eval run; one comparison; deploy; README; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
 
 **Open problems**
 
@@ -347,3 +348,5 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-09: chat history is trimmed newest-first to `HISTORY_TOKEN_BUDGET` (3,000 tokens), whole messages only, and never opens with an answer whose question was dropped. History holds the student's plain questions and the cited answers, not the old context blocks: those are retrieved fresh for each question, so carrying them would add ~1,300 stale tokens per turn.
 - 2026-12-09: a YouTube transcript is cut into 60-second windows that act as pages, so chunking, retrieval and citations needed no change: a citation simply reads `[12:05]`. A minute of speech is ~150 words, about one 220-token chunk; 30 s windows would make half-size chunks (a chunk never crosses a page), 120 s windows would blur the timestamp. English transcripts only, because the MiniLM embedder is English-trained.
 - 2026-12-09: the paste fallback reads YouTube's "Show transcript" panel as copied, including the screen-reader lines it adds ("1 minute, 5 seconds"), so timestamps survive even when YouTube blocks the server. Text without timestamps falls back to page-sized pieces like a notes file.
+- 2026-12-09: the embedding model now loads with `local_files_only=True` and downloads only when it is not cached. By default sentence-transformers asks the Hugging Face Hub about every file on each load; on a slow connection the first question of an eval took 131 s, of which 2.6 s was the LLM call. Load time: 129 s -> 35 s (24 s with the hub fully offline, the rest is importing PyTorch). The eval also loads the model before its clock starts, so latency measures questions, not start-up.
+- 2026-12-09: the eval reports top-1 hit rate next to top-k hit rate. The sample has 16 chunks and TOP_K=6 retrieves over a third of the document, so "some retrieved chunk is from the right page" is near 100% whatever the settings; "the best-ranked chunk is" is not, which is what makes a chunk-size or embedder comparison show a difference.
