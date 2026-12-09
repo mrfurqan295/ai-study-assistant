@@ -1,0 +1,6 @@
+# PDFs store byte offsets to their own objects. Line-ending conversion
+# (core.autocrlf) shifts those bytes and corrupts the file, and an all-ASCII
+# PDF like evals/docs/photosynthesis_notes.pdf looks like text to Git.
+*.pdf binary
+*.png binary
+*.gif binary
