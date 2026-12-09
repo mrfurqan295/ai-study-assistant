@@ -20,7 +20,7 @@ from study_assistant.llm import (
     total_spend_usd,
 )
 from study_assistant.prompts import load_prompt
-from study_assistant.schemas import Answer, FlashcardSet, Quiz, Summary, Usage
+from study_assistant.schemas import Answer, FlashcardSet, Page, Quiz, Summary, Usage
 
 st.set_page_config(page_title="AI Study Assistant", page_icon="📚", layout="centered")
 
@@ -61,26 +61,29 @@ def show_sources(answer: Answer) -> None:
             st.text(citation.chunk.text)
 
 
-def handle_upload(uploaded: st.runtime.uploaded_file_manager.UploadedFile) -> None:
-    """Read, chunk, embed and store an uploaded file, then select it."""
+def add_document(name: str, load: Callable[[], list[Page]]) -> None:
+    """Read, chunk, embed and store a document, then select it.
+
+    `load` is whichever ingest function fits: a file, a video or a paste.
+    """
     try:
-        pages = ingest.load_file(uploaded.name, uploaded.getvalue())
-        with st.spinner(
-            f"Indexing {uploaded.name}... The first upload also loads the embedding model."
-        ):
+        with st.spinner(f"Reading {name}..."):
+            pages = load()
+        with st.spinner(f"Indexing {name}... The first one also loads the embedding model."):
             info = rag.index_pages(pages)
     except ingest.IngestError as exc:
         st.error(str(exc))
         return
     except Exception as exc:  # pragma: no cover - model download or disk failures
-        st.error(f"Could not index {uploaded.name}: {type(exc).__name__}: {exc}")
+        st.error(f"Could not index {name}: {type(exc).__name__}: {exc}")
         return
     # Setting a widget's key before the widget is drawn selects that option.
     st.session_state.doc_select = info.doc_id
     if info.already_indexed:
         st.info(f"{info.source} was already indexed ({info.chunks} chunks).")
     else:
-        st.success(f"Indexed {info.source}: {info.pages} pages, {info.chunks} chunks.")
+        unit = "time windows" if pages[0].start_time is not None else "pages"
+        st.success(f"Indexed {info.source}: {info.pages} {unit}, {info.chunks} chunks.")
 
 
 def run_generator(
@@ -167,7 +170,30 @@ with st.sidebar:
     if uploaded is not None and uploaded.file_id not in st.session_state.handled_uploads:
         # Streamlit reruns this script on every click; index each upload once.
         st.session_state.handled_uploads.add(uploaded.file_id)
-        handle_upload(uploaded)
+        add_document(uploaded.name, lambda: ingest.load_file(uploaded.name, uploaded.getvalue()))
+
+    with st.expander("Or a YouTube video"):
+        video = st.text_input(
+            "Video link", key="video_url", placeholder="https://www.youtube.com/watch?v=..."
+        )
+        if st.button("Get transcript", key="fetch_video", use_container_width=True):
+            if video.strip():
+                add_document("the video", lambda: ingest.load_youtube(video))
+            else:
+                st.warning("Paste a YouTube link first.")
+        st.caption(
+            "YouTube often blocks transcript requests from cloud servers. If it does, "
+            "open the video, click **Show transcript** under the description, copy it "
+            "all and paste it here."
+        )
+        pasted = st.text_area("Transcript", key="pasted_transcript", height=120)
+        if st.button("Use this transcript", key="use_transcript", use_container_width=True):
+            if pasted.strip():
+                add_document(
+                    "the transcript", lambda: ingest.load_pasted_transcript(pasted, video=video)
+                )
+            else:
+                st.warning("Paste the transcript text first.")
 
     documents = vector_store.list_documents()
     if st.session_state.get("doc_select") not in documents:
@@ -328,11 +354,11 @@ def ask(question: str, doc_id: str) -> None:
 
 st.title("📚 AI Study Assistant")
 if doc_id is None:
-    st.info("Upload a PDF, .txt or .md file in the sidebar to start.")
+    st.info("Upload a PDF, .txt or .md file, or add a YouTube video, in the sidebar to start.")
 else:
     st.caption(
         f"Everything here comes only from **{documents[doc_id]}**, "
-        "with the page each fact came from."
+        "with the page or video timestamp each fact came from."
     )
 
 chat_tab, summary_tab, cards_tab, quiz_tab = st.tabs(

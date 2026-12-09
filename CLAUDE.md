@@ -219,7 +219,7 @@ Tick the boxes as work is finished. About 6–8 focused hours per day.
 - [x] Summary (map-reduce for long documents)
 - [x] Flashcards and quiz with structured output, plus retry on invalid JSON
 - [x] Chat history with token-budget trimming
-- [ ] YouTube transcript ingestion, with the paste-transcript fallback
+- [x] YouTube transcript ingestion, with the paste-transcript fallback
 - [ ] Usage panel in the sidebar
 - [ ] Skills created: `cost-check`, `explain-concept`
 
@@ -304,18 +304,18 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Day 1 complete (8/8). Day 2: 3 of 6 done. Day 3: not started.**
+**Day 1 complete (8/8). Day 2: 4 of 6 done. Day 3: not started.**
 
 **Done**
 
 - Day 1: ingestion with page numbers, chunking (220/35), local MiniLM embeddings + ChromaDB, `rag.py` with `[p. N]` citations and not-found, cited chat, skill `add-llm-feature`.
-- Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out.
+- Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch).
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
-- Checks: ruff clean, 146 tests pass. Spent so far: about $0.004 against the $2.00 limit.
+- Checks: ruff clean, 176 tests pass. Spent so far: about $0.004 against the $2.00 limit.
 
 **Still to do**
 
-- Day 2: YouTube + paste fallback; usage panel; skills `cost-check` and `explain-concept`.
+- Day 2: usage panel; skills `cost-check` and `explain-concept`.
 - Day 3: 20+ eval questions on the sample PDF (at least 3 refusals), `run_eval.py` and a first run; one comparison; deploy; README; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
 
 **Open problems**
@@ -347,3 +347,5 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-09: quiz options are shuffled in code after validation, and the prompt forbids "option B"-style explanations. Models tend to put the right answer in the same slot, which teaches the student the pattern instead of the material; a fixed letter in the explanation would point at the wrong option after the shuffle.
 - 2026-12-09: first real run of the generators on the 6-page sample: summary 3,259 in / 923 out tokens in 14.6 s ($0.00104, one call because the document is under the 6,000-token map-reduce threshold); 10 flashcards $0.00099; 5 quiz questions $0.00092. Structured output does not stream, so 10-15 s behind a spinner is the price of validated JSON.
 - 2026-12-09: chat history is trimmed newest-first to `HISTORY_TOKEN_BUDGET` (3,000 tokens), whole messages only, and never opens with an answer whose question was dropped. History holds the student's plain questions and the cited answers, not the old context blocks: those are retrieved fresh for each question, so carrying them would add ~1,300 stale tokens per turn.
+- 2026-12-09: a YouTube transcript is cut into 60-second windows that act as pages, so chunking, retrieval and citations needed no change: a citation simply reads `[12:05]`. A minute of speech is ~150 words, about one 220-token chunk; 30 s windows would make half-size chunks (a chunk never crosses a page), 120 s windows would blur the timestamp. English transcripts only, because the MiniLM embedder is English-trained.
+- 2026-12-09: the paste fallback reads YouTube's "Show transcript" panel as copied, including the screen-reader lines it adds ("1 minute, 5 seconds"), so timestamps survive even when YouTube blocks the server. Text without timestamps falls back to page-sized pieces like a notes file.

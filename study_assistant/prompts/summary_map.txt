@@ -1,5 +1,5 @@
 You are condensing one part of a student's study material so it can be summarised later.
 
-Write concise bullet-point notes that keep every important fact, definition, number and name in this part. End each bullet with the page it came from, taken from the [p. N] label above the text, like (p. 3).
+Write concise bullet-point notes that keep every important fact, definition, number and name in this part. End each bullet with where it came from, taken from the label above the text, like (p. 3) or (12:05).
 
 Use only the text given. Do not add anything from your own knowledge.

@@ -18,7 +18,7 @@ import pytest
 from pypdf import PdfWriter
 from streamlit.testing.v1 import AppTest
 
-from study_assistant import generators, llm
+from study_assistant import generators, ingest, llm
 from study_assistant.config import get_settings
 from study_assistant.llm import StructuredOutputError
 from study_assistant.rag import NOT_FOUND
@@ -162,6 +162,75 @@ def test_removing_the_document_returns_to_the_empty_state(app: AppTest) -> None:
     app.sidebar.button("remove_doc").click().run()
     assert not app.exception
     assert app.chat_input[0].disabled is True
+
+
+# --- YouTube ----------------------------------------------------------------- #
+
+VIDEO_LINK = "https://youtu.be/dQw4w9WgXcQ"
+CAPTIONS = [
+    ingest.Snippet("Photosynthesis turns light into chemical energy.", 0.0),
+    ingest.Snippet("RuBisCO is the enzyme that fixes carbon dioxide.", 125.0),
+]
+
+
+def _add_video(app_test: AppTest) -> AppTest:
+    app_test.sidebar.text_input(key="video_url").set_value(VIDEO_LINK)
+    app_test.sidebar.button(key="fetch_video").click().run()
+    return app_test
+
+
+def test_a_youtube_link_is_indexed_in_time_windows(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ingest, "fetch_transcript", lambda _video_id: CAPTIONS)
+    app.run()
+    _add_video(app)
+
+    assert not app.exception
+    assert any("2 time windows" in s.value for s in app.sidebar.success)
+    assert app.chat_input[0].disabled is False
+
+
+def test_an_answer_from_a_video_cites_the_timestamp(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ingest, "fetch_transcript", lambda _video_id: CAPTIONS)
+    app.run()
+    _add_video(app)
+    app.chat_input[0].set_value("Which enzyme fixes carbon dioxide?").run()
+
+    answer_text = " ".join(m.value for m in app.chat_message[1].markdown)
+    assert "[2:05]" in answer_text  # the stub always cites block [1], the RuBisCO window
+
+
+def test_a_blocked_video_explains_and_the_pasted_transcript_works(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def blocked(_video_id: str) -> list[ingest.Snippet]:
+        raise ingest.IngestError(f"YouTube blocked the transcript request. {ingest.PASTE_HINT}")
+
+    monkeypatch.setattr(ingest, "fetch_transcript", blocked)
+    app.run()
+    _add_video(app)
+    assert any("blocked" in e.value for e in app.sidebar.error)
+    assert app.chat_input[0].disabled is True
+
+    app.sidebar.text_area(key="pasted_transcript").set_value(
+        "0:00\nPhotosynthesis turns light into energy.\n2:05\nRuBisCO fixes carbon dioxide."
+    )
+    app.sidebar.button(key="use_transcript").click().run()
+
+    assert not app.exception
+    assert any("Indexed https://www.youtube.com/watch" in s.value for s in app.sidebar.success)
+    assert app.chat_input[0].disabled is False
+
+
+def test_buttons_without_input_ask_for_it(app: AppTest) -> None:
+    app.run()
+    app.sidebar.button(key="fetch_video").click().run()
+    app.sidebar.button(key="use_transcript").click().run()
+    assert not app.exception
+    assert any("Paste the transcript text first" in w.value for w in app.sidebar.warning)
 
 
 # --- asking ----------------------------------------------------------------- #

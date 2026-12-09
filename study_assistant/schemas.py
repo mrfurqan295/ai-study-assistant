@@ -130,7 +130,8 @@ class Summary(BaseModel):
     detailed: str = Field(
         description=(
             "Markdown: short ### topic headings with bullet points under each, covering every "
-            "main idea, key term, number and name. End each bullet with its page, like (p. 3)."
+            "main idea, key term, number and name. End each bullet with its block label, "
+            "like (p. 3) or (12:05)."
         )
     )
 
