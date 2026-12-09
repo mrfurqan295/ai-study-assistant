@@ -29,9 +29,12 @@ class ModelPrice(NamedTuple):
 # an unknown model costs 0.0 and warns, which is the honest answer.
 MODEL_PRICES: dict[str, ModelPrice] = {
     "gpt-4o-mini": ModelPrice(0.15, 0.60),
-    # Reasoning model: its hidden thinking tokens are billed as output, so the
-    # lower output price does not automatically make it cheaper per answer.
+    # Reasoning models: their hidden thinking tokens are billed as output, so a
+    # lower price does not automatically make them cheaper per answer.
     "gpt-5-nano": ModelPrice(0.05, 0.40),
+    # Eval judge: stronger than the chat model and from another family, so it
+    # does not grade its own answers. Checked 2026-12-09.
+    "gpt-5-mini": ModelPrice(0.25, 2.00),
 }
 
 # Used to answer "what would this call have cost on a paid model?" so a run on

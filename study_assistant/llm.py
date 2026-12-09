@@ -49,11 +49,19 @@ RETRYABLE_ERRORS = (
 # Reasoning models run a hidden thinking pass before answering. They reject
 # `temperature` and take `max_completion_tokens` instead of `max_tokens`.
 REASONING_MODEL_PREFIXES = ("gpt-5", "o1", "o3", "o4")
+# The hidden thinking is billed as output and comes out of the same cap as the
+# visible reply. A caller's max_tokens is meant for the reply, so reasoning
+# models get this much extra; without it a 150-token cap can be spent on
+# thinking alone and the reply comes back empty.
+REASONING_HEADROOM_TOKENS = 1000
+# Short thinking is enough for grading, summarising and grounded answers, and
+# it is what keeps a reasoning model's hidden tokens (and cost) small.
+REASONING_EFFORT = "low"
 
 # Parameters the OpenAI API accepts but some compatible providers reject. When
 # one is refused we drop it and carry on: estimated usage or a schema that
 # lives only in the prompt are both recoverable, a hard failure is not.
-OPTIONAL_PARAMS = ("stream_options", "response_format")
+OPTIONAL_PARAMS = ("stream_options", "response_format", "reasoning_effort")
 _REJECTED_PARAMS: dict[str, set[str]] = {}
 _WARNED_UNPRICED: set[str] = set()
 
@@ -261,7 +269,8 @@ def _build_params(
     """Assemble create() kwargs, leaving out whatever this model would reject."""
     params: dict[str, Any] = {"model": model, "messages": list(messages)}
     if is_reasoning_model(model):
-        params["max_completion_tokens"] = max_tokens
+        params["max_completion_tokens"] = max_tokens + REASONING_HEADROOM_TOKENS
+        params["reasoning_effort"] = REASONING_EFFORT
     else:
         params["max_tokens"] = max_tokens
         if temperature is not None:

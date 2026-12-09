@@ -41,6 +41,8 @@ RESULTS_DIR = EVALS_DIR / "results"
 # Rough tokens per question, for the estimate printed before a run.
 _EST_ANSWER = (2000, 150)
 _EST_JUDGE = (450, 40)
+# Hidden thinking per call at low effort; billed as output.
+_EST_REASONING = 400
 
 
 class EvalQuestion(BaseModel):
@@ -294,8 +296,13 @@ def run(
 
 def estimate_cost_usd(questions: Sequence[EvalQuestion], *, model: str, judge_model: str) -> float:
     """Upper-end guess: every question reaches the model and every answer is judged."""
-    answers = len(questions) * llm.cost_usd(model, *_EST_ANSWER)
-    judged = sum(q.answerable for q in questions) * llm.cost_usd(judge_model, *_EST_JUDGE)
+
+    def per_call(name: str, tokens_in: int, tokens_out: int) -> float:
+        thinking = _EST_REASONING if llm.is_reasoning_model(name) else 0
+        return llm.cost_usd(name, tokens_in, tokens_out + thinking)
+
+    answers = len(questions) * per_call(model, *_EST_ANSWER)
+    judged = sum(q.answerable for q in questions) * per_call(judge_model, *_EST_JUDGE)
     return answers + judged
 
 

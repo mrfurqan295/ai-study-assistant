@@ -1,0 +1,834 @@
+{
+  "started": "2026-12-09T12:59:40.644331Z",
+  "model": "gpt-4o-mini",
+  "judge_model": "gpt-5-mini",
+  "tag": "",
+  "config": {
+    "embedding_model": "all-MiniLM-L6-v2",
+    "chunk_size_tokens": 220,
+    "chunk_overlap_tokens": 35,
+    "top_k": 6,
+    "min_similarity": 0.3
+  },
+  "summary": {
+    "questions": 28,
+    "answerable": 24,
+    "refusal_questions": 4,
+    "retrieval_hits": 24,
+    "top1_hits": 24,
+    "correct_answers": 21,
+    "correct_refusals": 4,
+    "false_refusals": 1,
+    "avg_latency_ms": 1477,
+    "avg_prompt_tokens": 1181,
+    "avg_completion_tokens": 40,
+    "answer_cost_usd": 0.0056406,
+    "judge_cost_usd": 0.00676
+  },
+  "rows": [
+    {
+      "id": "q01",
+      "question": "What is the balanced equation for photosynthesis?",
+      "answerable": true,
+      "expected_answer": "6 CO2 + 6 H2O + light energy -> C6H12O6 + 6 O2: six carbon dioxide and six water, powered by light, make one glucose and six oxygen.",
+      "expected_pages": [
+        1
+      ],
+      "answer": "The overall balanced equation for photosynthesis is: 6 CO2 + 6 H2O + light energy -> C6H12O6 + 6 O2. In words, this means six molecules of carbon dioxide and six molecules of water, powered by light, produce one molecule of glucose and six molecules of oxygen [p. 1].",
+      "refused": false,
+      "retrieved_pages": [
+        1,
+        1,
+        5,
+        3,
+        3,
+        5
+      ],
+      "best_similarity": 0.627,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer gives the exact balanced equation and restates the key fact in words (6 CO2 + 6 H2O + light → C6H12O6 + 6 O2: six CO2 and six H2O produce one glucose and six O2).",
+      "latency_ms": 2846,
+      "prompt_tokens": 1307,
+      "completion_tokens": 68,
+      "cost_usd": 0.00023684999999999996,
+      "judge_cost_usd": 0.00026075
+    },
+    {
+      "id": "q02",
+      "question": "Where does the oxygen released by photosynthesis come from, and who showed it?",
+      "answerable": true,
+      "expected_answer": "It comes from water, not carbon dioxide. Samuel Ruben and Martin Kamen showed it in 1941 using water labelled with oxygen-18.",
+      "expected_pages": [
+        1
+      ],
+      "answer": "The oxygen given off during photosynthesis comes from water, not from carbon dioxide. This was shown by Samuel Ruben and Martin Kamen in 1941, who used water labelled with the heavy isotope oxygen-18 and found that the labelled oxygen appeared in the O2 released by the plants [p. 1].",
+      "refused": false,
+      "retrieved_pages": [
+        1,
+        1,
+        3,
+        2,
+        3,
+        3
+      ],
+      "best_similarity": 0.708,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states that the oxygen comes from water (not CO2) and credits Ruben and Kamen (1941) who used O-18 labelled water to show the labelled oxygen appeared in released O2.",
+      "latency_ms": 2878,
+      "prompt_tokens": 1236,
+      "completion_tokens": 60,
+      "cost_usd": 0.00022140000000000001,
+      "judge_cost_usd": 0.00023675
+    },
+    {
+      "id": "q03",
+      "question": "What did Jan van Helmont's willow tree experiment show?",
+      "answerable": true,
+      "expected_answer": "The willow gained about 74 kg while the soil lost only about 57 g, so the plant's mass did not come from the soil.",
+      "expected_pages": [
+        1
+      ],
+      "answer": "Jan van Helmont's willow tree experiment showed that the plant’s mass did not come from the soil, as the tree gained about 74 kg while the soil lost only about 57 grams [p. 1].",
+      "refused": false,
+      "retrieved_pages": [
+        1,
+        2,
+        1,
+        5,
+        4,
+        3
+      ],
+      "best_similarity": 0.46,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states the key fact that the willow gained ~74 kg while the soil lost ~57 g and concludes the plant's mass did not come from the soil.",
+      "latency_ms": 1392,
+      "prompt_tokens": 1359,
+      "completion_tokens": 41,
+      "cost_usd": 0.00022845,
+      "judge_cost_usd": 0.000207
+    },
+    {
+      "id": "q04",
+      "question": "What is the difference between autotrophs and heterotrophs?",
+      "answerable": true,
+      "expected_answer": "Autotrophs make their own food, for example by photosynthesis; heterotrophs such as animals and fungi must eat other organisms.",
+      "expected_pages": [
+        1
+      ],
+      "answer": "Autotrophs are organisms that make their own food through processes like photosynthesis, while heterotrophs are organisms that must eat other organisms for food [p. 1].",
+      "refused": false,
+      "retrieved_pages": [
+        1,
+        6,
+        4,
+        2,
+        2,
+        3
+      ],
+      "best_similarity": 0.36,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states the key facts that autotrophs make their own food (e.g., by photosynthesis) and heterotrophs must eat other organisms for food.",
+      "latency_ms": 1196,
+      "prompt_tokens": 1248,
+      "completion_tokens": 34,
+      "cost_usd": 0.0002076,
+      "judge_cost_usd": 0.00033575
+    },
+    {
+      "id": "q05",
+      "question": "Why do leaves look green?",
+      "answerable": true,
+      "expected_answer": "Chlorophyll absorbs mostly blue and red light and absorbs little green light, which it reflects.",
+      "expected_pages": [
+        2
+      ],
+      "answer": "Leaves look green because chlorophyll absorbs little green light and reflects it, which is why they appear green [p. 2].",
+      "refused": false,
+      "retrieved_pages": [
+        2,
+        2,
+        1,
+        2,
+        3,
+        6
+      ],
+      "best_similarity": 0.571,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states the key fact that chlorophyll absorbs little green light and reflects it, causing leaves to appear green.",
+      "latency_ms": 1173,
+      "prompt_tokens": 1232,
+      "completion_tokens": 23,
+      "cost_usd": 0.0001986,
+      "judge_cost_usd": 0.00017425
+    },
+    {
+      "id": "q06",
+      "question": "What evidence supports the endosymbiotic theory of chloroplasts?",
+      "answerable": true,
+      "expected_answer": "Chloroplasts have their own circular DNA and their own ribosomes, consistent with descending from engulfed cyanobacteria.",
+      "expected_pages": [
+        2
+      ],
+      "answer": "Chloroplasts contain their own circular DNA and their own ribosomes, which is key evidence for the endosymbiotic theory: chloroplasts descend from cyanobacteria that were engulfed by an ancestral eukaryotic cell more than a billion years ago [p. 2].",
+      "refused": false,
+      "retrieved_pages": [
+        2,
+        2,
+        2,
+        3,
+        6,
+        1
+      ],
+      "best_similarity": 0.692,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer states the key facts that chloroplasts have their own circular DNA and ribosomes and that this supports descent from engulfed cyanobacteria (endosymbiosis).",
+      "latency_ms": 1386,
+      "prompt_tokens": 1366,
+      "completion_tokens": 56,
+      "cost_usd": 0.0002385,
+      "judge_cost_usd": 0.00034175
+    },
+    {
+      "id": "q07",
+      "question": "Which metal atom is at the centre of a chlorophyll molecule?",
+      "answerable": true,
+      "expected_answer": "A single magnesium atom, at the centre of the porphyrin ring.",
+      "expected_pages": [
+        2
+      ],
+      "answer": "A chlorophyll molecule has a single magnesium atom at its centre [p. 2].",
+      "refused": false,
+      "retrieved_pages": [
+        2,
+        2,
+        3,
+        2,
+        4,
+        3
+      ],
+      "best_similarity": 0.55,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states the key fact that a single magnesium atom is at the centre of a chlorophyll molecule.",
+      "latency_ms": 1215,
+      "prompt_tokens": 1236,
+      "completion_tokens": 15,
+      "cost_usd": 0.0001944,
+      "judge_cost_usd": 0.00017325
+    },
+    {
+      "id": "q08",
+      "question": "What did Engelmann's 1883 experiment with the alga Cladophora show?",
+      "answerable": true,
+      "expected_answer": "Aerobic bacteria crowded around the parts lit by blue and red light, showing that blue and red light drive photosynthesis best.",
+      "expected_pages": [
+        2
+      ],
+      "answer": "Engelmann's 1883 experiment with the alga Cladophora showed that blue and red light drive photosynthesis best, as evidenced by the bacteria crowding around the parts of the alga lit by these colors of light [p. 2].",
+      "refused": false,
+      "retrieved_pages": [
+        2,
+        1,
+        5,
+        2,
+        1,
+        3
+      ],
+      "best_similarity": 0.529,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "States the key fact that bacteria crowded around blue and red light on Cladophora, demonstrating blue and red light drive photosynthesis best.",
+      "latency_ms": 1484,
+      "prompt_tokens": 1204,
+      "completion_tokens": 50,
+      "cost_usd": 0.0002106,
+      "judge_cost_usd": 0.00019375
+    },
+    {
+      "id": "q09",
+      "question": "What are grana?",
+      "answerable": true,
+      "expected_answer": "Stacks (columns) of thylakoids inside the chloroplast.",
+      "expected_pages": [
+        2
+      ],
+      "answer": "I couldn't find that in your material.",
+      "refused": true,
+      "retrieved_pages": [
+        2,
+        6,
+        2,
+        4,
+        3,
+        6
+      ],
+      "best_similarity": 0.067,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": false,
+      "reason": "Refused, but the answer is on p. 2.",
+      "latency_ms": 90,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": 0.0,
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "q10",
+      "question": "Photosystem II acts before Photosystem I. Why is it numbered II?",
+      "answerable": true,
+      "expected_answer": "The photosystems are numbered in the order they were discovered, not the order in which they work.",
+      "expected_pages": [
+        3
+      ],
+      "answer": "Photosystem II is numbered II because the numbering reflects the order in which they were discovered, not the order in which they work [p. 3].",
+      "refused": false,
+      "retrieved_pages": [
+        3,
+        3,
+        3,
+        1,
+        2,
+        1
+      ],
+      "best_similarity": 0.514,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states the key fact that the photosystems are numbered by discovery order rather than by the sequence in which they operate.",
+      "latency_ms": 1329,
+      "prompt_tokens": 1235,
+      "completion_tokens": 28,
+      "cost_usd": 0.00020205,
+      "judge_cost_usd": 0.00018625
+    },
+    {
+      "id": "q11",
+      "question": "What is photolysis?",
+      "answerable": true,
+      "expected_answer": "The splitting of water by light (2 H2O -> 4 H+ + 4 electrons + O2), which replaces electrons lost by P680 and is the source of the oxygen plants release.",
+      "expected_pages": [
+        3
+      ],
+      "answer": "Photolysis is the splitting of water by light, which produces 4 hydrogen ions (H+), 4 electrons, and oxygen (O2). This process occurs during the light-dependent reactions of photosynthesis and is the source of the oxygen that plants release [p. 3].",
+      "refused": false,
+      "retrieved_pages": [
+        3,
+        3,
+        3,
+        6,
+        2,
+        1
+      ],
+      "best_similarity": 0.573,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": false,
+      "reason": "The answer correctly states photolysis splits water by light producing 4 H+, 4 electrons and O2 and is the source of plant oxygen, but it omits that these electrons replace those lost by P680 (Photosystem II).",
+      "latency_ms": 1713,
+      "prompt_tokens": 1251,
+      "completion_tokens": 55,
+      "cost_usd": 0.00022065,
+      "judge_cost_usd": 0.000492
+    },
+    {
+      "id": "q12",
+      "question": "How is ATP made in the light-dependent reactions?",
+      "answerable": true,
+      "expected_answer": "Hydrogen ions pumped into the thylakoid space flow back to the stroma through ATP synthase, which joins ADP and phosphate into ATP: chemiosmosis, called photophosphorylation in chloroplasts.",
+      "expected_pages": [
+        3
+      ],
+      "answer": "ATP is made in the light-dependent reactions through a process called chemiosmosis, specifically photophosphorylation in chloroplasts. The pumped hydrogen ions (H+) build up inside the thylakoid space and flow back to the stroma through ATP synthase, which turns and joins ADP and phosphate to form ATP [p. 3][p. 3].",
+      "refused": false,
+      "retrieved_pages": [
+        3,
+        3,
+        3,
+        1,
+        2,
+        1
+      ],
+      "best_similarity": 0.698,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states that pumped H+ accumulate in the thylakoid, flow back through ATP synthase to the stroma, and drive ADP + phosphate → ATP by chemiosmosis (photophosphorylation).",
+      "latency_ms": 1631,
+      "prompt_tokens": 1230,
+      "completion_tokens": 71,
+      "cost_usd": 0.0002271,
+      "judge_cost_usd": 0.00037075
+    },
+    {
+      "id": "q13",
+      "question": "Why do plants need cyclic electron flow?",
+      "answerable": true,
+      "expected_answer": "The Calvin cycle uses more ATP than NADPH (3 ATP for every 2 NADPH); cyclic flow makes extra ATP without NADPH.",
+      "expected_pages": [
+        3
+      ],
+      "answer": "Plants need cyclic electron flow because it produces extra ATP, which is necessary since the Calvin cycle uses more ATP than NADPH (3 ATP for every 2 NADPH) [p. 3].",
+      "refused": false,
+      "retrieved_pages": [
+        3,
+        3,
+        6,
+        6,
+        5,
+        3
+      ],
+      "best_similarity": 0.69,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states that cyclic electron flow produces extra ATP, which is needed because the Calvin cycle requires more ATP than NADPH (3 ATP per 2 NADPH).",
+      "latency_ms": 1501,
+      "prompt_tokens": 1212,
+      "completion_tokens": 37,
+      "cost_usd": 0.00020399999999999997,
+      "judge_cost_usd": 0.00020075
+    },
+    {
+      "id": "q14",
+      "question": "Which enzyme fixes carbon dioxide in the Calvin cycle, and onto what molecule?",
+      "answerable": true,
+      "expected_answer": "RuBisCO attaches CO2 to ribulose bisphosphate (RuBP), a five-carbon sugar.",
+      "expected_pages": [
+        4
+      ],
+      "answer": "The enzyme that fixes carbon dioxide in the Calvin cycle is RuBisCO, and it attaches a CO2 molecule to ribulose bisphosphate (RuBP), a five-carbon sugar [p. 4].",
+      "refused": false,
+      "retrieved_pages": [
+        4,
+        6,
+        4,
+        6,
+        6,
+        3
+      ],
+      "best_similarity": 0.719,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states that RuBisCO fixes CO2 by attaching it to ribulose bisphosphate (RuBP), a five-carbon sugar.",
+      "latency_ms": 1505,
+      "prompt_tokens": 1269,
+      "completion_tokens": 39,
+      "cost_usd": 0.00021375,
+      "judge_cost_usd": 0.00020125
+    },
+    {
+      "id": "q15",
+      "question": "How much ATP and NADPH does the Calvin cycle use to build one glucose molecule?",
+      "answerable": true,
+      "expected_answer": "18 ATP and 12 NADPH, over six turns of the cycle.",
+      "expected_pages": [
+        4
+      ],
+      "answer": "To build one glucose molecule, the Calvin cycle uses 18 ATP and 12 NADPH [p. 4].",
+      "refused": false,
+      "retrieved_pages": [
+        4,
+        3,
+        4,
+        3,
+        6,
+        6
+      ],
+      "best_similarity": 0.639,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states the key fact that one glucose requires 18 ATP and 12 NADPH (the reference's primary amounts).",
+      "latency_ms": 1522,
+      "prompt_tokens": 1398,
+      "completion_tokens": 21,
+      "cost_usd": 0.00022229999999999998,
+      "judge_cost_usd": 0.000312
+    },
+    {
+      "id": "q16",
+      "question": "Does the Calvin cycle run in the dark?",
+      "answerable": true,
+      "expected_answer": "No. Despite the name dark reactions, several of its enzymes are switched on by light and it needs fresh ATP and NADPH, so it normally runs during the day.",
+      "expected_pages": [
+        4
+      ],
+      "answer": "The Calvin cycle does not run in the dark. Several of its enzymes are switched on by light, and it depends on fresh ATP and NADPH, so it normally runs during the day [p. 4].",
+      "refused": false,
+      "retrieved_pages": [
+        4,
+        4,
+        5,
+        3,
+        4,
+        6
+      ],
+      "best_similarity": 0.85,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states that the Calvin cycle does not run in the dark, noting light-activated enzymes and the requirement for fresh ATP and NADPH so it normally runs during the day.",
+      "latency_ms": 1958,
+      "prompt_tokens": 1072,
+      "completion_tokens": 40,
+      "cost_usd": 0.0001848,
+      "judge_cost_usd": 0.00021325
+    },
+    {
+      "id": "q17",
+      "question": "Why is the Calvin cycle called the C3 pathway?",
+      "answerable": true,
+      "expected_answer": "Because the first stable product of carbon fixation is a three-carbon molecule, 3-phosphoglycerate (3-PGA).",
+      "expected_pages": [
+        4
+      ],
+      "answer": "The Calvin cycle is called the C3 pathway because the first stable product of carbon fixation is a three-carbon molecule, 3-phosphoglycerate (3-PGA) [p. 4].",
+      "refused": false,
+      "retrieved_pages": [
+        4,
+        6,
+        3,
+        6,
+        4,
+        4
+      ],
+      "best_similarity": 0.747,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states the key fact that the first stable product of carbon fixation in the Calvin cycle is the three-carbon molecule 3-phosphoglycerate (3-PGA).",
+      "latency_ms": 1519,
+      "prompt_tokens": 1099,
+      "completion_tokens": 38,
+      "cost_usd": 0.00018765,
+      "judge_cost_usd": 0.00020925
+    },
+    {
+      "id": "q18",
+      "question": "What does the law of limiting factors say?",
+      "answerable": true,
+      "expected_answer": "Put forward by F. F. Blackman in 1905: when a process depends on several factors, its rate is limited by the factor in shortest supply.",
+      "expected_pages": [
+        5
+      ],
+      "answer": "The law of limiting factors states that when a process depends on several factors, its rate is limited by the factor in shortest supply. Increasing any other factor makes no difference until the limiting one is raised [p. 5].",
+      "refused": false,
+      "retrieved_pages": [
+        5,
+        5,
+        4,
+        3,
+        6,
+        3
+      ],
+      "best_similarity": 0.397,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states that when a process depends on several factors its rate is limited by the factor in shortest supply and correctly adds that increasing other factors won't help until the limiting factor is raised.",
+      "latency_ms": 1320,
+      "prompt_tokens": 1341,
+      "completion_tokens": 42,
+      "cost_usd": 0.00022635,
+      "judge_cost_usd": 0.0004775
+    },
+    {
+      "id": "q19",
+      "question": "Why do greenhouse growers add carbon dioxide?",
+      "answerable": true,
+      "expected_answer": "Air holds only about 0.04 percent CO2 (around 420 ppm), which often limits the rate; growers raise it to around 1,000 ppm to increase yields.",
+      "expected_pages": [
+        5
+      ],
+      "answer": "Greenhouse growers add carbon dioxide to increase yields because air holds only about 0.04 percent CO2 (around 420 parts per million), and on bright days this is often the limiting factor for photosynthesis. They raise CO2 levels to around 1,000 ppm to enhance plant growth [p. 5].",
+      "refused": false,
+      "retrieved_pages": [
+        5,
+        5,
+        6,
+        6,
+        1,
+        6
+      ],
+      "best_similarity": 0.669,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states that ambient CO2 (~0.04% or ~420 ppm) often limits photosynthesis on bright days and growers raise it to about 1,000 ppm to increase yields.",
+      "latency_ms": 1618,
+      "prompt_tokens": 1333,
+      "completion_tokens": 62,
+      "cost_usd": 0.00023714999999999996,
+      "judge_cost_usd": 0.00022525
+    },
+    {
+      "id": "q20",
+      "question": "What happens to the rate of photosynthesis above about 40 degrees C?",
+      "answerable": true,
+      "expected_answer": "The enzymes begin to denature (lose their shape) and the rate falls sharply.",
+      "expected_pages": [
+        5
+      ],
+      "answer": "Above about 40 degrees C, the enzymes involved in the Calvin cycle begin to denature (lose their shape), and the rate of photosynthesis falls sharply [p. 5].",
+      "refused": false,
+      "retrieved_pages": [
+        5,
+        5,
+        1,
+        1,
+        6,
+        6
+      ],
+      "best_similarity": 0.684,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer states the key fact that enzymes begin to denature above ~40°C and the rate of photosynthesis falls sharply, matching the reference.",
+      "latency_ms": 1155,
+      "prompt_tokens": 1328,
+      "completion_tokens": 34,
+      "cost_usd": 0.0002196,
+      "judge_cost_usd": 0.000193
+    },
+    {
+      "id": "q21",
+      "question": "How does a shortage of water slow photosynthesis?",
+      "answerable": true,
+      "expected_answer": "Mostly indirectly: a water-stressed plant closes its stomata to save water, which also cuts off its CO2 supply.",
+      "expected_pages": [
+        5
+      ],
+      "answer": "A shortage of water rarely limits the chemistry of photosynthesis directly. Instead, a water-stressed plant closes its stomata to save water, which also cuts off its supply of CO2 [p. 5].",
+      "refused": false,
+      "retrieved_pages": [
+        5,
+        5,
+        1,
+        3,
+        3,
+        1
+      ],
+      "best_similarity": 0.635,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states the key fact that water stress causes stomatal closure, which conserves water but reduces CO2 supply and thus indirectly slows photosynthesis.",
+      "latency_ms": 1474,
+      "prompt_tokens": 1308,
+      "completion_tokens": 40,
+      "cost_usd": 0.00022019999999999999,
+      "judge_cost_usd": 0.00032725
+    },
+    {
+      "id": "q22",
+      "question": "How do C4 plants avoid most photorespiration?",
+      "answerable": true,
+      "expected_answer": "They separate the steps in space: PEP carboxylase fixes CO2 into four-carbon oxaloacetate in mesophyll cells, and the CO2 is released at high concentration for RuBisCO in bundle-sheath cells (Kranz anatomy).",
+      "expected_pages": [
+        6
+      ],
+      "answer": "C4 plants avoid most photorespiration by separating the two steps in space. In mesophyll cells, the enzyme PEP carboxylase fixes CO2 into a four-carbon compound, oxaloacetate, which gives these plants their name. PEP carboxylase has a high affinity for CO2 and does not bind oxygen. The four-carbon compound is then moved into bundle-sheath cells, where CO2 is released at a high concentration for RuBisCO and the Calvin cycle [p. 6][p. 6].",
+      "refused": false,
+      "retrieved_pages": [
+        6,
+        3,
+        5,
+        6,
+        1,
+        6
+      ],
+      "best_similarity": 0.751,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states the key fact that C4 plants spatially separate CO2 fixation (PEP carboxylase in mesophyll forming oxaloacetate) from CO2 release at high concentration for RuBisCO in bundle-sheath cells, thereby avoiding photorespiration.",
+      "latency_ms": 2311,
+      "prompt_tokens": 1215,
+      "completion_tokens": 105,
+      "cost_usd": 0.00024525,
+      "judge_cost_usd": 0.00040325
+    },
+    {
+      "id": "q23",
+      "question": "When do CAM plants open their stomata, and why?",
+      "answerable": true,
+      "expected_answer": "Only at night, when it is cool and less water evaporates; they store the CO2 as organic acids and release it to the Calvin cycle by day.",
+      "expected_pages": [
+        6
+      ],
+      "answer": "CAM plants open their stomata only at night, when it is cool and less water evaporates. This allows them to store the CO2 they fix as organic acids in their vacuoles [p. 6].",
+      "refused": false,
+      "retrieved_pages": [
+        6,
+        6,
+        6,
+        3,
+        2,
+        1
+      ],
+      "best_similarity": 0.629,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": false,
+      "reason": "The answer correctly states stomata open only at night to reduce water loss and that CO2 is stored as organic acids, but it omits the key fact that those acids are decarboxylated and the CO2 released for the Calvin cycle during the day.",
+      "latency_ms": 1431,
+      "prompt_tokens": 1118,
+      "completion_tokens": 41,
+      "cost_usd": 0.00019229999999999999,
+      "judge_cost_usd": 0.00062575
+    },
+    {
+      "id": "q24",
+      "question": "What is photorespiration and why is it wasteful?",
+      "answerable": true,
+      "expected_answer": "When CO2 runs low on hot, dry days RuBisCO fixes oxygen instead; breaking down the product uses energy and releases fixed CO2, makes no sugar or ATP, and can waste up to half the carbon fixed.",
+      "expected_pages": [
+        6
+      ],
+      "answer": "Photorespiration occurs when RuBisCO, the enzyme involved in fixing carbon dioxide, mistakenly fixes oxygen instead of carbon dioxide, particularly on hot, dry days when a plant closes its stomata. This leads to the production of a two-carbon compound that the plant must break down, resulting in the use of energy and the release of already-fixed CO2. Photorespiration is wasteful because it makes no sugar or ATP and can waste as much as half of the carbon fixed by the Calvin cycle in some crop plants [p. 6].",
+      "refused": false,
+      "retrieved_pages": [
+        6,
+        3,
+        1,
+        3,
+        1,
+        3
+      ],
+      "best_similarity": 0.54,
+      "retrieval_hit": true,
+      "hit_rank": 1,
+      "correct": true,
+      "reason": "The answer correctly states that on hot, dry days RuBisCO fixes O2 instead of CO2, producing a two-carbon product that must be broken down (using energy and releasing fixed CO2), produces no sugar or ATP, and can waste up to half the fixed carbon.",
+      "latency_ms": 2248,
+      "prompt_tokens": 1364,
+      "completion_tokens": 106,
+      "cost_usd": 0.0002682,
+      "judge_cost_usd": 0.00039925
+    },
+    {
+      "id": "q25",
+      "question": "What are the steps of glycolysis?",
+      "answerable": false,
+      "expected_answer": "I couldn't find that in your material.",
+      "expected_pages": [],
+      "answer": "I couldn't find that in your material.",
+      "refused": true,
+      "retrieved_pages": [
+        4,
+        4,
+        3,
+        6,
+        3,
+        6
+      ],
+      "best_similarity": 0.463,
+      "retrieval_hit": null,
+      "hit_rank": null,
+      "correct": true,
+      "reason": "Correctly refused.",
+      "latency_ms": 1328,
+      "prompt_tokens": 1389,
+      "completion_tokens": 8,
+      "cost_usd": 0.00021315,
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "q26",
+      "question": "Who won the 2018 FIFA World Cup?",
+      "answerable": false,
+      "expected_answer": "I couldn't find that in your material.",
+      "expected_pages": [],
+      "answer": "I couldn't find that in your material.",
+      "refused": true,
+      "retrieved_pages": [
+        1,
+        4,
+        1,
+        6,
+        4,
+        3
+      ],
+      "best_similarity": 0.124,
+      "retrieval_hit": null,
+      "hit_rank": null,
+      "correct": true,
+      "reason": "Correctly refused.",
+      "latency_ms": 146,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": 0.0,
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "q27",
+      "question": "How does the Krebs cycle produce ATP in mitochondria?",
+      "answerable": false,
+      "expected_answer": "I couldn't find that in your material.",
+      "expected_pages": [],
+      "answer": "I couldn't find that in your material.",
+      "refused": true,
+      "retrieved_pages": [
+        3,
+        3,
+        6,
+        4,
+        4,
+        1
+      ],
+      "best_similarity": 0.587,
+      "retrieval_hit": null,
+      "hit_rank": null,
+      "correct": true,
+      "reason": "Correctly refused.",
+      "latency_ms": 869,
+      "prompt_tokens": 1367,
+      "completion_tokens": 8,
+      "cost_usd": 0.00020985,
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "q28",
+      "question": "What is the chemical formula of chlorophyll a?",
+      "answerable": false,
+      "expected_answer": "I couldn't find that in your material.",
+      "expected_pages": [],
+      "answer": "I couldn't find that in your material.",
+      "refused": true,
+      "retrieved_pages": [
+        2,
+        2,
+        2,
+        3,
+        4,
+        1
+      ],
+      "best_similarity": 0.56,
+      "retrieval_hit": null,
+      "hit_rank": null,
+      "correct": true,
+      "reason": "Correctly refused.",
+      "latency_ms": 1130,
+      "prompt_tokens": 1367,
+      "completion_tokens": 8,
+      "cost_usd": 0.00020985,
+      "judge_cost_usd": 0.0
+    }
+  ]
+}

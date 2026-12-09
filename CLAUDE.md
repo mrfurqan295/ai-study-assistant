@@ -146,7 +146,7 @@ BUDGET_LIMIT_USD=2.00
 # OpenRouter: LLM_BASE_URL=https://openrouter.ai/api/v1
 # Ollama:     LLM_BASE_URL=http://localhost:11434/v1   (LLM_API_KEY=ollama)
 
-JUDGE_MODEL=                # optional model for evals; empty = use LLM_MODEL
+JUDGE_MODEL=gpt-5-mini      # grades evals; a different, stronger model than LLM_MODEL
 
 EMBEDDING_MODEL=all-MiniLM-L6-v2
 CHROMA_PATH=data/chroma
@@ -224,8 +224,8 @@ Tick the boxes as work is finished. About 6–8 focused hours per day.
 - [x] Skills created: `cost-check`, `explain-concept`
 
 **Day 3: Evaluate + ship**
-- [ ] Eval set of 20+ questions and `run_eval.py`
-- [ ] Compare 2 models or 2 chunk sizes and record the results
+- [x] Eval set of 20+ questions and `run_eval.py`
+- [x] Compare 2 models or 2 chunk sizes and record the results
 - [ ] Deploy to Hugging Face Spaces
 - [ ] README: problem, demo GIF, live link, architecture diagram (Mermaid), eval results table, tech stack, how to run, lessons learned
 - [ ] LinkedIn post with a short demo video
@@ -304,24 +304,25 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Day 1 complete (8/8). Day 2 complete (6/6). Day 3: eval harness built; first full run waits on two choices below.**
+**Day 1 complete (8/8). Day 2 complete (6/6). Day 3: 2 of 6 done (evals + comparison).**
 
 **Done**
 
 - Day 1: ingestion with page numbers, chunking (220/35), local MiniLM embeddings + ChromaDB, `rag.py` with `[p. N]` citations and not-found, cited chat, skill `add-llm-feature`.
 - Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch). Sidebar usage panel: this session vs all time, spend by feature, latest calls, paid-model price for free calls; `python -m study_assistant.usage` prints the same as text. Skills `cost-check` and `explain-concept`.
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
-- Day 3: `evals/questions.jsonl` (24 answerable + 4 refusals over the 6 sample pages) and `evals/run_eval.py` (retrieval hit rate, top-1 hit rate, judged accuracy, refusals, latency, cost). A 3-question smoke run on the real API: 3/3, $0.0009.
-- Checks: ruff clean, 198 tests pass. Spent so far: about $0.004 against the $2.00 limit.
+- Day 3: `evals/questions.jsonl` (24 answerable + 4 refusals over the 6 sample pages) and `evals/run_eval.py` (retrieval hit rate, top-1 hit rate, judged accuracy, refusals, latency, cost). Baseline (gpt-4o-mini, judge gpt-5-mini, 220/35/top 6): top-1 hit 24/24, accuracy 21/24 (88%), refusals 4/4, 1.5 s and $0.00044 per question. Comparison with 500/75/top 4 in the Decisions log. Results in `evals/results/`.
+- Checks: ruff clean, 199 tests pass. Spent so far: about $0.034 against the $2.00 limit.
 
 **Still to do**
 
-- Day 3: first full eval run; one comparison; deploy; README; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
+- Day 3: README with the results table; deploy; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
 
 **Open problems**
 
 - A public Hugging Face Space would spend my OpenAI credit, and `data/usage_log.jsonl` resets whenever the Space restarts. Decide before deploying.
-- Day 3 choices for me: what to compare (2 chat models, or 2 embedding models / chunk sizes; `bge-small-en-v1.5` is already in the local Hugging Face cache, so it downloads nothing), and which `JUDGE_MODEL` grades the evals (empty means gpt-4o-mini grades its own answers, which is biased).
+- `MIN_SIMILARITY=0.3` refused a real question ("What are grana?", best match 0.067) while the off-topic World Cup question scored 0.124: no threshold separates them. Decide: lower it to 0.05 (grana answered; off-topic questions reach the LLM for ~$0.0002 and the grounding prompt refuses them) or keep 0.3.
+- Set `JUDGE_MODEL=gpt-5-mini` in my own `.env` (the evals so far passed it as `--judge-model`).
 - Claude: keep this section short and current (what's done, what's next, open problems).
 
 ## Decisions log
@@ -350,3 +351,7 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-09: the paste fallback reads YouTube's "Show transcript" panel as copied, including the screen-reader lines it adds ("1 minute, 5 seconds"), so timestamps survive even when YouTube blocks the server. Text without timestamps falls back to page-sized pieces like a notes file.
 - 2026-12-09: the embedding model now loads with `local_files_only=True` and downloads only when it is not cached. By default sentence-transformers asks the Hugging Face Hub about every file on each load; on a slow connection the first question of an eval took 131 s, of which 2.6 s was the LLM call. Load time: 129 s -> 35 s (24 s with the hub fully offline, the rest is importing PyTorch). The eval also loads the model before its clock starts, so latency measures questions, not start-up.
 - 2026-12-09: the eval reports top-1 hit rate next to top-k hit rate. The sample has 16 chunks and TOP_K=6 retrieves over a third of the document, so "some retrieved chunk is from the right page" is near 100% whatever the settings; "the best-ranked chunk is" is not, which is what makes a chunk-size or embedder comparison show a difference.
+- 2026-12-09: evals are graded by gpt-5-mini ($0.25 / $2.00 per 1M, checked on OpenAI's pricing page), not by the model being graded. The same q03 answer passed when gpt-4o-mini graded itself and failed under gpt-5-mini. A stricter judge also exposed over-specified reference answers, so the judge prompt now defines a key fact as one the question asks for; references were fixed only before the baseline, never after seeing its scores. Judging costs ~$0.0003 per answer.
+- 2026-12-09: reasoning models get 1,000 tokens of output headroom and `reasoning_effort="low"`. Their hidden thinking comes out of the same cap as the reply, so the judge's 150-token cap could be spent on thinking alone and return nothing. Measured: the judge used 63-299 output tokens per grade.
+- 2026-12-09: chunk-size comparison on the 24 answerable questions, gpt-4o-mini, judge gpt-5-mini. 220/35/top 6: top-1 hit 100%, accuracy 88%, 1 false refusal, 1,181 input tokens and $0.00044 per question. 500/75/top 4 (the original plan): top-1 hit 96%, accuracy 83%, 2 false refusals, 1,672 tokens (+42%) and $0.00053 (+20%). The new miss is exactly the predicted one: Engelmann's experiment sits at the end of page 2, past the 256 tokens MiniLM reads, so it was in no vector at all. Smaller chunks were better on every number and cheaper. Small set: one question is 4 points.
+- 2026-12-09: a similarity threshold is a cost filter, not a relevance filter. "What are grana?" (a real question; a rare word and three words long) scored 0.067 while "Who won the 2018 FIFA World Cup?" scored 0.124, and the right chunk still ranked first. Ranking works when absolute scores do not; the grounding prompt, not the threshold, is what keeps answers on the material.

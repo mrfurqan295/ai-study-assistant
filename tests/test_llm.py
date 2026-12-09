@@ -113,7 +113,8 @@ def test_params_for_a_reasoning_model_drop_temperature() -> None:
     params = llm._build_params(model="gpt-5-nano", messages=[], temperature=0.7, max_tokens=500)
     assert "temperature" not in params
     assert "max_tokens" not in params
-    assert params["max_completion_tokens"] == 500
+    assert params["max_completion_tokens"] == 500 + llm.REASONING_HEADROOM_TOKENS
+    assert params["reasoning_effort"] == "low"
 
 
 # --------------------------------------------------------------------------- #
@@ -329,3 +330,14 @@ def test_a_refused_optional_parameter_is_dropped_and_remembered(stub: LlmStub) -
     # The same mistake must not be paid for twice.
     llm.generate_structured(_Note, feature="quiz", system="s", user="u")
     assert "response_format" not in stub.calls[2]
+
+
+def test_a_provider_without_reasoning_effort_gets_it_dropped(stub: LlmStub) -> None:
+    refused = _bad_request("Unrecognized request argument supplied: reasoning_effort")
+    stub.queue(refused, stub.reply("ok"))
+
+    text, _ = llm.chat([{"role": "user", "content": "hi"}], feature="t", model="gpt-5-nano")
+
+    assert text == "ok"
+    assert "reasoning_effort" in stub.calls[0]
+    assert "reasoning_effort" not in stub.calls[1]
