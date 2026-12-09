@@ -218,7 +218,7 @@ Tick the boxes as work is finished. About 6–8 focused hours per day.
 **Day 2: Generation + memory**
 - [x] Summary (map-reduce for long documents)
 - [x] Flashcards and quiz with structured output, plus retry on invalid JSON
-- [ ] Chat history with token-budget trimming
+- [x] Chat history with token-budget trimming
 - [ ] YouTube transcript ingestion, with the paste-transcript fallback
 - [ ] Usage panel in the sidebar
 - [ ] Skills created: `cost-check`, `explain-concept`
@@ -304,23 +304,22 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Day 1 complete (8/8). Day 2: 2 of 6 done. Day 3: not started.**
+**Day 1 complete (8/8). Day 2: 3 of 6 done. Day 3: not started.**
 
 **Done**
 
 - Day 1: ingestion with page numbers, chunking (220/35), local MiniLM embeddings + ChromaDB, `rag.py` with `[p. N]` citations and not-found, cited chat, skill `add-llm-feature`.
-- Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each.
+- Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out.
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
-- Checks: ruff clean, 137 tests pass. Spent so far: about $0.004 against the $2.00 limit.
+- Checks: ruff clean, 146 tests pass. Spent so far: about $0.004 against the $2.00 limit.
 
 **Still to do**
 
-- Day 2: `memory.py` (history trimming); YouTube + paste fallback; usage panel; skills `cost-check` and `explain-concept`.
+- Day 2: YouTube + paste fallback; usage panel; skills `cost-check` and `explain-concept`.
 - Day 3: 20+ eval questions on the sample PDF (at least 3 refusals), `run_eval.py` and a first run; one comparison; deploy; README; LinkedIn post; skills `run-evals`, `ship-project`, `linkedin-post`.
 
 **Open problems**
 
-- Chat history is never trimmed, so a long conversation grows the prompt every turn. `memory.py` is the fix.
 - README still says "Day 1 of 3"; update it when Day 2 lands.
 - A public Hugging Face Space would spend my OpenAI credit, and `data/usage_log.jsonl` resets whenever the Space restarts. Decide before deploying.
 - Day 3 choices for me: what to compare (2 chat models, or 2 embedding models / chunk sizes; `bge-small-en-v1.5` is already in the local Hugging Face cache, so it downloads nothing), and which `JUDGE_MODEL` grades the evals (empty means gpt-4o-mini grades its own answers, which is biased).
@@ -347,3 +346,4 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-09: flashcards and quiz questions cite a `location` label (`p. 3` or `12:05`) that code checks against the document's own labels, instead of a page number. A page number has no meaning for a video, and a label the document does not have is dropped rather than shown: a wrong page reference sends the student looking for something that is not there.
 - 2026-12-09: quiz options are shuffled in code after validation, and the prompt forbids "option B"-style explanations. Models tend to put the right answer in the same slot, which teaches the student the pattern instead of the material; a fixed letter in the explanation would point at the wrong option after the shuffle.
 - 2026-12-09: first real run of the generators on the 6-page sample: summary 3,259 in / 923 out tokens in 14.6 s ($0.00104, one call because the document is under the 6,000-token map-reduce threshold); 10 flashcards $0.00099; 5 quiz questions $0.00092. Structured output does not stream, so 10-15 s behind a spinner is the price of validated JSON.
+- 2026-12-09: chat history is trimmed newest-first to `HISTORY_TOKEN_BUDGET` (3,000 tokens), whole messages only, and never opens with an answer whose question was dropped. History holds the student's plain questions and the cited answers, not the old context blocks: those are retrieved fresh for each question, so carrying them would add ~1,300 stale tokens per turn.

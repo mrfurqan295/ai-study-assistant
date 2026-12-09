@@ -17,7 +17,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel
 
-from study_assistant import embeddings, llm, vector_store
+from study_assistant import embeddings, llm, memory, vector_store
 from study_assistant.chunking import chunk_pages
 from study_assistant.config import get_settings
 from study_assistant.prompts import load_prompt, render_prompt
@@ -52,6 +52,8 @@ class PreparedQuestion(BaseModel):
     messages: list[dict[str, str]]
     # False when even the best chunk scored below MIN_SIMILARITY.
     found: bool
+    # Earlier messages left out to stay under HISTORY_TOKEN_BUDGET.
+    history_dropped: int = 0
 
     @property
     def best_similarity(self) -> float:
@@ -114,7 +116,8 @@ def prepare(
 ) -> PreparedQuestion:
     """Retrieve, apply the similarity threshold, and build the messages."""
     retrieved = retrieve(question, doc_id)
-    threshold = get_settings().min_similarity
+    settings = get_settings()
+    threshold = settings.min_similarity
     if not retrieved or retrieved[0].similarity < threshold:
         # Nothing in the material is close to the question. Calling the model
         # anyway would cost money and invite an answer from its own memory.
@@ -125,9 +128,17 @@ def prepare(
         )
         return PreparedQuestion(question=question, retrieved=retrieved, messages=[], found=False)
 
+    # Retrieval used only the new question; history just lets the model
+    # follow a conversation ("and why is that?"), trimmed to the budget.
+    kept = memory.trim_history(
+        [{"role": m["role"], "content": m["content"]} for m in history],
+        settings.history_token_budget,
+    )
+    if len(kept) < len(history):
+        logger.info("Left out %d older messages of chat history", len(history) - len(kept))
     messages = [
         {"role": "system", "content": system_prompt or load_prompt("rag_system")},
-        *({"role": m["role"], "content": m["content"]} for m in history),
+        *kept,
         {
             "role": "user",
             "content": render_prompt(
@@ -135,7 +146,13 @@ def prepare(
             ),
         },
     ]
-    return PreparedQuestion(question=question, retrieved=retrieved, messages=messages, found=True)
+    return PreparedQuestion(
+        question=question,
+        retrieved=retrieved,
+        messages=messages,
+        found=True,
+        history_dropped=len(history) - len(kept),
+    )
 
 
 # --------------------------------------------------------------------------- #

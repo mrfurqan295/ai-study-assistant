@@ -291,6 +291,11 @@ def ask(question: str, doc_id: str) -> None:
                         usage = stop.value
                         break
                 answer = rag.finalize("".join(pieces), prepared, usage)
+                if prepared.history_dropped:
+                    note = (
+                        f"{prepared.history_dropped} older messages were left out to stay "
+                        f"under HISTORY_TOKEN_BUDGET ({settings.history_token_budget} tokens)."
+                    )
         except BudgetExceededError as exc:
             error = str(exc)
         except RuntimeError as exc:

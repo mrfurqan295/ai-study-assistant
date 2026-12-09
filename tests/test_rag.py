@@ -151,3 +151,22 @@ def test_video_citations_show_timestamps() -> None:
     chunk = Chunk(doc_id="v", source="yt", page=3, start_time=125, chunk_index=0, text="t")
     hits = [RetrievedChunk(chunk=chunk, similarity=0.9)]
     assert rag.render_citations("Said here [1].", hits) == "Said here [2:05]."
+
+
+def test_long_history_is_trimmed_to_the_budget(
+    indexed: FakeEmbeddingModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each old turn is ~150 tokens; a 400-token budget keeps the newest two."""
+    monkeypatch.setenv("HISTORY_TOKEN_BUDGET", "400")
+    get_settings.cache_clear()
+    history = []
+    for i in range(5):
+        history.append({"role": "user", "content": f"question {i} " + "x" * 400})
+        history.append({"role": "assistant", "content": f"answer {i} " + "y" * 180})
+
+    prepared = rag.prepare("Which enzyme fixes carbon dioxide?", "doc1", history=history)
+
+    sent = [m["content"].split()[1] for m in prepared.messages[1:-1]]
+    assert sent == ["3", "3", "4", "4"]
+    assert prepared.history_dropped == 6
+    assert prepared.messages[1]["role"] == "user"

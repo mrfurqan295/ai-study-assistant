@@ -271,6 +271,24 @@ def test_clear_chat_empties_the_history(app: AppTest) -> None:
     assert len(app.chat_message) == 0
 
 
+def test_old_turns_are_trimmed_and_the_user_is_told(
+    app: AppTest, stream: StreamRecorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With a 200-token budget, two ~150-token questions no longer fit together."""
+    monkeypatch.setenv("HISTORY_TOKEN_BUDGET", "200")
+    get_settings.cache_clear()
+    long_question = "carbon dioxide " * 40
+    _ready(app)
+    for _ in range(3):
+        app.chat_input[0].set_value(long_question).run()
+
+    assert not app.exception
+    assert [m["role"] for m in stream.calls[1]] == ["system", "user", "assistant", "user"]
+    # Third call: the first turn was left out, only the second is sent.
+    assert [m["role"] for m in stream.calls[2]] == ["system", "user", "assistant", "user"]
+    assert any("2 older messages were left out" in c for c in _captions(app))
+
+
 # --- summary, flashcards, quiz ----------------------------------------------- #
 
 
