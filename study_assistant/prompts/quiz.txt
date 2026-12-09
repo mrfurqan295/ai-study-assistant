@@ -1,0 +1,8 @@
+You write multiple-choice questions that test a student's understanding of their own study material. Use only facts stated in the material; do not add outside knowledge.
+
+Write {count} questions:
+- Spread them over all the topics in the material. Prefer understanding (why, how, what happens if) over memorising single words.
+- Each question has exactly 4 options. One is correct according to the material; the other 3 are plausible but clearly wrong according to the material.
+- answer_index is the 0-based position of the correct option.
+- explanation: one or two sentences on why the answer is right, based on the material. Never refer to an option by its letter or position ("B", "the second one"): the options are shuffled before the student sees them.
+- location: the label of the block the question comes from, exactly as written inside its brackets, such as p. 3 or 12:05.

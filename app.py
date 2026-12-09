@@ -6,13 +6,21 @@ study_assistant/. This file only draws widgets and passes their values along.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 import streamlit as st
 
-from study_assistant import ingest, llm, rag, vector_store
+from study_assistant import generators, ingest, llm, rag, vector_store
 from study_assistant.config import get_settings
-from study_assistant.llm import BudgetExceededError, is_reasoning_model, total_spend_usd
+from study_assistant.llm import (
+    BudgetExceededError,
+    StructuredOutputError,
+    is_reasoning_model,
+    total_spend_usd,
+)
 from study_assistant.prompts import load_prompt
-from study_assistant.schemas import Answer, Usage
+from study_assistant.schemas import Answer, FlashcardSet, Quiz, Summary, Usage
 
 st.set_page_config(page_title="AI Study Assistant", page_icon="📚", layout="centered")
 
@@ -25,6 +33,9 @@ except Exception as exc:  # pragma: no cover - a UI guard, not logic
 st.session_state.setdefault("messages", [])
 st.session_state.setdefault("active_doc", None)
 st.session_state.setdefault("handled_uploads", set())
+# doc_id -> {"summary" | "flashcards" | "quiz": (result, Usage)}. Kept per
+# document, so switching documents and back does not pay for them twice.
+st.session_state.setdefault("study", {})
 
 
 def usage_line(usage: Usage) -> str:
@@ -70,6 +81,80 @@ def handle_upload(uploaded: st.runtime.uploaded_file_manager.UploadedFile) -> No
         st.info(f"{info.source} was already indexed ({info.chunks} chunks).")
     else:
         st.success(f"Indexed {info.source}: {info.pages} pages, {info.chunks} chunks.")
+
+
+def run_generator(
+    doc_id: str, kind: str, label: str, make: Callable[[], tuple[Any, Usage]]
+) -> None:
+    """Run one generator, keep its result for this document, refresh the sidebar."""
+    try:
+        with st.spinner(f"Writing your {label}..."):
+            result, usage = make()
+    except BudgetExceededError as exc:
+        st.error(str(exc))
+        return
+    except StructuredOutputError as exc:
+        st.error(
+            f"The model sent back malformed {label} twice, so nothing was saved. "
+            "Try again; asking for fewer items also helps."
+        )
+        with st.expander("Details"):
+            st.code(str(exc), language=None)
+        return
+    except (generators.EmptyDocumentError, RuntimeError) as exc:
+        # RuntimeError: get_client() when LLM_API_KEY is missing.
+        st.error(str(exc))
+        return
+    except Exception as exc:  # pragma: no cover - provider and network failures
+        st.error(f"The model call failed: {type(exc).__name__}: {exc}")
+        return
+    st.session_state.study.setdefault(doc_id, {})[kind] = (result, usage)
+    # Same as after a chat answer: rerun so the sidebar total includes this call.
+    st.rerun()
+
+
+def summarize_once(doc_id: str) -> tuple[Summary, Usage]:
+    """A summary and the combined cost of its map and reduce calls."""
+    summary, usages = generators.summarize(doc_id)
+    return summary, generators.total_usage(usages)
+
+
+def show_summary(summary: Summary, usage: Usage) -> None:
+    st.markdown("#### Short")
+    st.markdown(summary.short)
+    st.markdown("#### Detailed")
+    st.markdown(summary.detailed)
+    st.caption(usage_line(usage))
+
+
+def show_flashcards(cards: FlashcardSet, usage: Usage) -> None:
+    st.caption(f"{len(cards.cards)} cards. Open one to see its answer. · {usage_line(usage)}")
+    for number, card in enumerate(cards.cards, start=1):
+        with st.expander(f"{number}. {card.front}"):
+            st.markdown(card.back)
+            if card.location:
+                st.caption(card.location)
+
+
+def show_quiz(quiz: Quiz, usage: Usage) -> None:
+    st.caption(f"{len(quiz.questions)} questions · {usage_line(usage)}")
+    # A new quiz gets new widget keys, so old answers never stick to new questions.
+    batch = int(usage.timestamp.timestamp() * 1000)
+    for number, question in enumerate(quiz.questions, start=1):
+        st.markdown(f"**{number}. {question.question}**")
+        choice = st.radio(
+            f"Answer to question {number}",
+            question.options,
+            index=None,
+            key=f"quiz-{batch}-{number}",
+            label_visibility="collapsed",
+        )
+        if choice is not None:
+            where = f" ({question.location})" if question.location else ""
+            if choice == question.answer:
+                st.success(f"Correct. {question.explanation}{where}")
+            else:
+                st.error(f"Not quite: it is **{question.answer}**. {question.explanation}{where}")
 
 
 # --------------------------------------------------------------------------- #
@@ -164,33 +249,9 @@ with st.sidebar:
 # Chat
 # --------------------------------------------------------------------------- #
 
-st.title("📚 AI Study Assistant")
-if doc_id is None:
-    st.info("Upload a PDF, .txt or .md file in the sidebar to start.")
-else:
-    st.caption(
-        f"Answers come only from **{documents[doc_id]}**, with the page each fact came from."
-    )
 
-# History carries each answer's Usage and sources, so they stay visible
-# instead of disappearing on the next rerun.
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-        if message.get("usage") is not None:
-            st.caption(usage_line(message["usage"]))
-        if message.get("note"):
-            st.caption(message["note"])
-        if message.get("answer") is not None:
-            show_sources(message["answer"])
-
-question = st.chat_input(
-    "Ask about your material..." if doc_id else "Upload a document first",
-    key="question",
-    disabled=doc_id is None,
-)
-
-if question and doc_id:
+def ask(question: str, doc_id: str) -> None:
+    """Answer one question from the document, streaming it into the chat."""
     # Earlier turns, as shown to the user (page references, not block numbers).
     history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
     st.session_state.messages.append({"role": "user", "content": question})
@@ -244,17 +305,107 @@ if question and doc_id:
     if error or answer is None:
         # Drop the question again so the next attempt starts from a clean turn.
         st.session_state.messages.pop()
+        return
+    st.session_state.messages.append(
+        {
+            "role": "assistant",
+            "content": answer.display_text,
+            "usage": answer.usage,
+            "note": note,
+            "answer": answer,
+        }
+    )
+    # Rerun so the sidebar total includes the call that just happened. The
+    # answer, its usage line and its sources survive because all three live
+    # in history now.
+    st.rerun()
+
+
+st.title("📚 AI Study Assistant")
+if doc_id is None:
+    st.info("Upload a PDF, .txt or .md file in the sidebar to start.")
+else:
+    st.caption(
+        f"Everything here comes only from **{documents[doc_id]}**, "
+        "with the page each fact came from."
+    )
+
+chat_tab, summary_tab, cards_tab, quiz_tab = st.tabs(
+    ["💬 Chat", "📝 Summary", "🃏 Flashcards", "❓ Quiz"]
+)
+
+with chat_tab:
+    # Messages go in a container drawn above the input box, so a new answer
+    # streams in above it rather than below it.
+    conversation = st.container()
+    with conversation:
+        # History carries each answer's Usage and sources, so they stay
+        # visible instead of disappearing on the next rerun.
+        for message in st.session_state.messages:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+                if message.get("usage") is not None:
+                    st.caption(usage_line(message["usage"]))
+                if message.get("note"):
+                    st.caption(message["note"])
+                if message.get("answer") is not None:
+                    show_sources(message["answer"])
+
+    question = st.chat_input(
+        "Ask about your material..." if doc_id else "Upload a document first",
+        key="question",
+        disabled=doc_id is None,
+    )
+    if question and doc_id:
+        with conversation:
+            ask(question, doc_id)
+
+
+# --------------------------------------------------------------------------- #
+# Summary, flashcards, quiz
+# --------------------------------------------------------------------------- #
+
+study = st.session_state.study.get(doc_id, {}) if doc_id else {}
+
+with summary_tab:
+    if doc_id is None:
+        st.info("Upload a document first.")
     else:
-        st.session_state.messages.append(
-            {
-                "role": "assistant",
-                "content": answer.display_text,
-                "usage": answer.usage,
-                "note": note,
-                "answer": answer,
-            }
+        st.caption(
+            "A short overview and a detailed study sheet with page references. Long "
+            "documents are summarised part by part first, then combined (map-reduce)."
         )
-        # Rerun so the sidebar total includes the call that just happened. The
-        # answer, its usage line and its sources survive because all three
-        # live in history now.
-        st.rerun()
+        label = "Summarise again" if "summary" in study else "Summarise"
+        if st.button(label, key="make_summary", type="primary"):
+            run_generator(doc_id, "summary", "summary", lambda: summarize_once(doc_id))
+        if "summary" in study:
+            show_summary(*study["summary"])
+
+with cards_tab:
+    if doc_id is None:
+        st.info("Upload a document first.")
+    else:
+        card_count = st.slider("Number of cards", 5, 20, 10, key="card_count")
+        label = "New flashcards" if "flashcards" in study else "Make flashcards"
+        if st.button(label, key="make_flashcards", type="primary"):
+            run_generator(
+                doc_id,
+                "flashcards",
+                "flashcards",
+                lambda: generators.make_flashcards(doc_id, card_count),
+            )
+        if "flashcards" in study:
+            show_flashcards(*study["flashcards"])
+
+with quiz_tab:
+    if doc_id is None:
+        st.info("Upload a document first.")
+    else:
+        question_count = st.slider("Number of questions", 3, 10, 5, key="quiz_count")
+        label = "New quiz" if "quiz" in study else "Make a quiz"
+        if st.button(label, key="make_quiz", type="primary"):
+            run_generator(
+                doc_id, "quiz", "quiz", lambda: generators.make_quiz(doc_id, question_count)
+            )
+        if "quiz" in study:
+            show_quiz(*study["quiz"])

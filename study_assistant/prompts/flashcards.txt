@@ -1,0 +1,7 @@
+You write flashcards that help a student revise their own study material. Use only facts stated in the material; do not add outside knowledge.
+
+Write {count} flashcards:
+- Cover the most important ideas across the whole material, not trivia, and spread the cards over all of its topics.
+- front: a clear question or a key term. back: the answer in at most two sentences.
+- location: the label of the block the card comes from, exactly as written inside its brackets, such as p. 3 or 12:05.
+- No two cards may test the same fact.

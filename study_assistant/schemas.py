@@ -1,13 +1,14 @@
 """Pydantic models for data that moves between modules.
 
-More models (Flashcard, QuizQuestion, ...) arrive as their features are built.
+Models with Field descriptions are sent to the LLM as a JSON Schema by
+llm.generate_structured(), so those descriptions are instructions too.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class Usage(BaseModel):
@@ -117,3 +118,62 @@ class Answer(BaseModel):
     retrieved: list[RetrievedChunk] = []
     # None when no LLM call was made (nothing relevant was retrieved).
     usage: Usage | None = None
+
+
+# --------------------------------------------------------------------------- #
+# Generated study material (structured output)
+# --------------------------------------------------------------------------- #
+
+
+class Summary(BaseModel):
+    short: str = Field(description="3 to 5 sentences of plain prose: the big picture.")
+    detailed: str = Field(
+        description=(
+            "Markdown: short ### topic headings with bullet points under each, covering every "
+            "main idea, key term, number and name. End each bullet with its page, like (p. 3)."
+        )
+    )
+
+
+class Flashcard(BaseModel):
+    front: str = Field(description="A question or a key term. Short.")
+    back: str = Field(description="The answer, at most two sentences.")
+    location: str | None = Field(
+        default=None,
+        description="Label of the block this card comes from, as written in its brackets: "
+        "'p. 3' or '12:05'.",
+    )
+
+
+class FlashcardSet(BaseModel):
+    cards: list[Flashcard] = Field(min_length=1)
+
+
+class QuizQuestion(BaseModel):
+    question: str
+    options: list[str] = Field(
+        min_length=4, max_length=4, description="Exactly 4 answer options, one of them correct."
+    )
+    answer_index: int = Field(ge=0, le=3, description="0-based index of the correct option.")
+    explanation: str = Field(description="One or two sentences on why the answer is right.")
+    location: str | None = Field(
+        default=None,
+        description="Label of the block the question comes from, as written in its brackets: "
+        "'p. 3' or '12:05'.",
+    )
+
+    @model_validator(mode="after")
+    def _options_are_distinct(self) -> QuizQuestion:
+        # Two identical options would make a question unanswerable. Raising
+        # here sends the error back to the model for one retry.
+        if len({o.strip().lower() for o in self.options}) != len(self.options):
+            raise ValueError("the 4 options must all be different")
+        return self
+
+    @property
+    def answer(self) -> str:
+        return self.options[self.answer_index]
+
+
+class Quiz(BaseModel):
+    questions: list[QuizQuestion] = Field(min_length=1)

@@ -18,10 +18,11 @@ import pytest
 from pypdf import PdfWriter
 from streamlit.testing.v1 import AppTest
 
-from study_assistant import llm
+from study_assistant import generators, llm
 from study_assistant.config import get_settings
+from study_assistant.llm import StructuredOutputError
 from study_assistant.rag import NOT_FOUND
-from study_assistant.schemas import Usage
+from study_assistant.schemas import Flashcard, FlashcardSet, Quiz, QuizQuestion, Summary, Usage
 from tests.conftest import FakeEmbeddingModel
 
 APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -268,3 +269,139 @@ def test_clear_chat_empties_the_history(app: AppTest) -> None:
 
     app.sidebar.button("clear_chat").click().run()
     assert len(app.chat_message) == 0
+
+
+# --- summary, flashcards, quiz ----------------------------------------------- #
+
+
+def _study_usage(feature: str) -> Usage:
+    usage = _usage(prompt_tokens=900, completion_tokens=300)
+    usage.feature = feature
+    return usage
+
+
+@pytest.fixture
+def study(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
+    """Stub the three generators and count how often each is called."""
+    calls = {"summary": 0, "flashcards": 0, "quiz": 0}
+
+    def summarize(_doc_id: str, **_kwargs: Any) -> tuple[Summary, list[Usage]]:
+        calls["summary"] += 1
+        summary = Summary(short="Plants turn light into sugar.", detailed="## Light\n- (p. 1)")
+        return summary, [_study_usage("summary-map"), _study_usage("summary")]
+
+    def make_flashcards(_doc_id: str, count: int = 10, **_kwargs: Any) -> Any:
+        calls["flashcards"] += 1
+        cards = [Flashcard(front=f"Card {i}", back="Back", location="p. 1") for i in range(count)]
+        return FlashcardSet(cards=cards), _study_usage("flashcards")
+
+    def make_quiz(_doc_id: str, count: int = 5, **_kwargs: Any) -> Any:
+        calls["quiz"] += 1
+        question = QuizQuestion(
+            question="Which enzyme fixes carbon dioxide?",
+            options=["Amylase", "RuBisCO", "Lipase", "Pepsin"],
+            answer_index=1,
+            explanation="The notes name RuBisCO.",
+            location="p. 1",
+        )
+        return Quiz(questions=[question] * count), _study_usage("quiz")
+
+    monkeypatch.setattr(generators, "summarize", summarize)
+    monkeypatch.setattr(generators, "make_flashcards", make_flashcards)
+    monkeypatch.setattr(generators, "make_quiz", make_quiz)
+    return calls
+
+
+def _all_captions(app_test: AppTest) -> list[str]:
+    return [c.value for c in app_test.caption]
+
+
+def test_generator_tabs_explain_themselves_without_a_document(app: AppTest) -> None:
+    app.run()
+    assert [t.label for t in app.tabs] == ["💬 Chat", "📝 Summary", "🃏 Flashcards", "❓ Quiz"]
+    for tab in app.tabs[1:]:
+        assert tab.info[0].value == "Upload a document first."
+
+
+def test_a_summary_shows_both_versions_and_the_combined_usage(
+    app: AppTest, study: dict[str, int]
+) -> None:
+    _ready(app)
+    app.button(key="make_summary").click().run()
+
+    assert not app.exception
+    summary_tab = app.tabs[1]
+    text = " ".join(m.value for m in summary_tab.markdown)
+    assert "Plants turn light into sugar." in text and "## Light" in text
+    # Map and reduce calls are added up into one line: 2 x 900 in, 2 x 300 out.
+    assert any("1800 in + 600 out tokens" in c.value for c in summary_tab.caption)
+    assert app.button(key="make_summary").label == "Summarise again"
+
+
+def test_a_summary_survives_other_clicks_without_a_second_call(
+    app: AppTest, study: dict[str, int]
+) -> None:
+    _ready(app)
+    app.button(key="make_summary").click().run()
+    app.chat_input[0].set_value("carbon dioxide?").run()
+
+    assert study["summary"] == 1
+    assert any("Plants turn light" in m.value for m in app.tabs[1].markdown)
+
+
+def test_flashcards_follow_the_slider(app: AppTest, study: dict[str, int]) -> None:
+    _ready(app)
+    app.slider(key="card_count").set_value(6).run()
+    app.button(key="make_flashcards").click().run()
+
+    assert not app.exception
+    cards_tab = app.tabs[2]
+    assert [e.label for e in cards_tab.expander] == [f"{i + 1}. Card {i}" for i in range(6)]
+    assert cards_tab.expander[0].markdown[0].value == "Back"
+
+
+def test_a_quiz_answer_is_marked_right_or_wrong(app: AppTest, study: dict[str, int]) -> None:
+    _ready(app)
+    app.slider(key="quiz_count").set_value(3).run()
+    app.button(key="make_quiz").click().run()
+    quiz_tab = app.tabs[3]
+    assert len(quiz_tab.radio) == 3
+
+    quiz_tab.radio[0].set_value("RuBisCO")
+    quiz_tab.radio[1].set_value("Lipase")
+    app.run()
+
+    assert not app.exception
+    quiz_tab = app.tabs[3]
+    assert quiz_tab.success[0].value.startswith("Correct. The notes name RuBisCO.")
+    assert "it is **RuBisCO**" in quiz_tab.error[0].value
+    assert len(quiz_tab.success) + len(quiz_tab.error) == 2  # the 3rd is unanswered
+
+
+def test_malformed_output_twice_shows_a_friendly_error(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise StructuredOutputError("quiz: the model did not return valid Quiz JSON")
+
+    monkeypatch.setattr(generators, "make_quiz", broken)
+    _ready(app)
+    app.button(key="make_quiz").click().run()
+
+    assert not app.exception
+    assert any("malformed quiz twice" in e.value for e in app.tabs[3].error)
+    assert app.button(key="make_quiz").label == "Make a quiz"
+
+
+def test_a_budget_refusal_on_a_generator_is_shown(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_args: Any, **_kwargs: Any) -> Any:
+        raise llm.BudgetExceededError("Estimated spend $2.0000 has reached the $2.00 limit.")
+
+    monkeypatch.setattr(generators, "make_flashcards", refuse)
+    _ready(app)
+    app.button(key="make_flashcards").click().run()
+
+    assert not app.exception
+    assert any("reached the $2.00 limit" in e.value for e in app.tabs[2].error)
