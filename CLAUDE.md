@@ -317,20 +317,19 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 **Start here next session**
 
-1. Me: in my own `.env`, set `MIN_SIMILARITY=0.05` (it still says 0.3).
-2. Me: in the OpenAI dashboard, make a separate API key with its own spending limit for the deployed app.
-3. Me: at share.streamlit.io, **Create app** from `mrfurqan295/ai-study-assistant`, branch `main`, file `app.py`; in **Advanced settings** pick Python 3.12 and paste the secrets from README's Deploy section (`LLM_API_KEY`, `PUBLIC_DEMO = true`, `BUDGET_WARN_USD = 0.40`, `BUDGET_LIMIT_USD = 0.50`).
-4. Claude: if the build fails, read the build log (Manage app) and fix. Then run the `ship-project` smoke test on the live link.
-5. Claude: put the live link in README and `docs/linkedin_post.md`; me: record the demo GIF/video, add it, post on LinkedIn. Then tick the last three Day 3 boxes.
+Done by me on 2026-12-10: `MIN_SIMILARITY=0.05` in my `.env` (checked: settings read 0.05), a separate OpenAI key with its own spending limit, and the app created at share.streamlit.io (Python 3.12, secrets `LLM_API_KEY`, `PUBLIC_DEMO = true`, `BUDGET_WARN_USD = 0.40`, `BUDGET_LIMIT_USD = 0.50`).
+
+1. Me: give Claude the live `*.streamlit.app` link, or the end of the build log if the build failed.
+2. Claude: if the build failed, read the log and fix. Me: run the `ship-project` smoke test in a browser (Claude's browser tool was not connected).
+3. Claude: put the live link in README and `docs/linkedin_post.md`; me: record the demo GIF/video, add it, post on LinkedIn. Then tick the last three Day 3 boxes.
 
 **Still to do**
 
-- My steps: create the Streamlit Cloud app (see the `ship-project` skill), record the demo GIF/video, then add the live link to README and the post, and publish the post.
+- The live link into README and the post, the demo GIF/video, then publish the post.
 
 **Open problems**
 
 - A public app spends my OpenAI credit, and `data/usage_log.jsonl` (the budget guard's count) resets whenever the app restarts, because Streamlit Cloud's disk is temporary. Decided: a separate OpenAI key with its own spending limit as the app secret, plus a low `BUDGET_LIMIT_USD`.
-- Set `MIN_SIMILARITY=0.05` in my own `.env` (it still says 0.3; the latest eval passed 0.05 as an environment variable).
 - Claude: keep this section short and current (what's done, what's next, open problems).
 
 ## Decisions log
