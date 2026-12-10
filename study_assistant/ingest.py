@@ -204,8 +204,8 @@ def fetch_transcript(video_id: str) -> list[Snippet]:
     except (TranscriptsDisabled, NoTranscriptFound) as exc:
         raise IngestError(f"This video has no English transcript. {PASTE_HINT}") from exc
     except RequestBlocked as exc:
-        # YouTube refuses most requests from cloud servers (Hugging Face
-        # Spaces included), so on a deployed app this is the common case.
+        # YouTube refuses most requests from cloud servers (Streamlit
+        # Community Cloud included), so on a deployed app this is the common case.
         raise IngestError(
             f"YouTube blocked the transcript request, which is common on cloud servers. "
             f"{PASTE_HINT}"

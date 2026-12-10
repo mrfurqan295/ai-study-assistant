@@ -7,6 +7,8 @@ model or chunk size never means editing code.
 from __future__ import annotations
 
 import logging
+import os
+from collections.abc import Mapping, MutableMapping
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple
@@ -104,7 +106,7 @@ class Settings(BaseSettings):
     min_similarity: float = Field(default=0.05, ge=0.0, le=1.0)
     history_token_budget: int = Field(default=3000, ge=200)
 
-    # On a shared server (a public Hugging Face Space) every visitor uses the
+    # On a shared server (a public Streamlit Cloud app) every visitor uses the
     # same index. True shows each visitor only the documents they added.
     public_demo: bool = False
 
@@ -152,3 +154,31 @@ def get_settings() -> Settings:
     variables must call ``get_settings.cache_clear()`` afterwards.
     """
     return Settings()
+
+
+def export_secrets_to_env(
+    secrets: Mapping[str, object], environ: MutableMapping[str, str] | None = None
+) -> list[str]:
+    """Copy top-level secrets into the environment, where Settings reads them.
+
+    Streamlit Community Cloud has no .env file: settings are typed in as TOML
+    secrets. Streamlit copies top-level text and numbers into os.environ, but
+    skips booleans, so ``PUBLIC_DEMO = true`` would never reach Settings and a
+    public app would quietly show every visitor everyone else's uploads.
+    Variables that are already set win. Returns the names it set, never the
+    values: one of them is an API key.
+    """
+    environ = os.environ if environ is None else environ
+    exported: list[str] = []
+    for name, value in secrets.items():
+        # bool first: True is also an int, and str(True) would be "True".
+        if isinstance(value, bool):
+            text = "true" if value else "false"
+        elif isinstance(value, str | int | float):
+            text = str(value)
+        else:
+            continue  # tables such as [connections.x] are not settings
+        if name not in environ:
+            environ[name] = text
+            exported.append(name)
+    return exported

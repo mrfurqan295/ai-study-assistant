@@ -1,5 +1,7 @@
 # --- Secrets: NEVER commit ---
 .env
+# Streamlit's local secrets file, if you test the Cloud setup on your machine.
+.streamlit/secrets.toml
 
 # --- Virtual environment ---
 .venv/

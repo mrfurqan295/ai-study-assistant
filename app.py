@@ -14,7 +14,7 @@ from typing import Any
 import streamlit as st
 
 from study_assistant import generators, ingest, llm, rag, usage, vector_store
-from study_assistant.config import REFERENCE_MODEL, get_settings
+from study_assistant.config import REFERENCE_MODEL, export_secrets_to_env, get_settings
 from study_assistant.llm import (
     BudgetExceededError,
     StructuredOutputError,
@@ -28,6 +28,11 @@ from study_assistant.schemas import Answer, FlashcardSet, Page, Quiz, Summary, U
 SAMPLE_PDF = Path(__file__).parent / "evals" / "docs" / "photosynthesis_notes.pdf"
 
 st.set_page_config(page_title="AI Study Assistant", page_icon="📚", layout="centered")
+
+# On Streamlit Community Cloud the settings are secrets, not a .env file.
+# Must run before the first get_settings(), which is cached for the process.
+if st.secrets.load_if_toml_exists():
+    export_secrets_to_env(st.secrets.to_dict())
 
 try:
     settings = get_settings()

@@ -65,7 +65,7 @@ I am new to AI engineering. Act as a senior AI engineer who is also my mentor.
 | YouTube | `youtube-transcript-api` |
 | UI | Streamlit |
 | Tests / lint | `pytest`, `ruff` |
-| Deploy | Hugging Face Spaces (API keys stored as Space secrets) |
+| Deploy | Streamlit Community Cloud, free, built from GitHub (API key stored as an app secret); `Dockerfile` kept for other hosts |
 
 ## Project structure
 
@@ -126,7 +126,7 @@ CLAUDE.md
 - **Usage and cost:** read `response.usage` for prompt and completion tokens. When streaming, request `stream_options={"include_usage": True}`; if the provider doesn't return usage, estimate it and mark it as estimated. Cost uses a price table in `config.py` (USD per 1M input/output tokens, per model). Free tiers cost $0, but also show what the same call would cost on a paid model. Log each call (timestamp, feature, model, tokens in/out, latency in ms, estimated cost) to `data/usage_log.jsonl` and show totals in the sidebar.
 - **Embedding truncation guard:** `embeddings.py` compares each text against the model's `max_seq_length` and logs a warning when it is longer. Silent truncation is the hardest kind of bug to find, so the code is made to speak up.
 - **Errors:** retry rate-limit (429) and timeout errors with exponential backoff, at most 3 tries. Show clear UI messages for unsupported files, PDFs with no text (scanned images), and YouTube videos without transcripts.
-- **YouTube:** transcript requests are often blocked from cloud servers such as Hugging Face Spaces. If fetching fails, let the user paste the transcript text instead.
+- **YouTube:** transcript requests are often blocked from cloud servers such as Streamlit Community Cloud. If fetching fails, let the user paste the transcript text instead.
 
 ## Configuration (.env)
 
@@ -162,8 +162,7 @@ HISTORY_TOKEN_BUDGET=3000
 ```powershell
 uv venv --python 3.12               # no uv? -> py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU-only: ~250 MB, not ~2.4 GB
-pip install -r requirements.txt
+uv pip install -r requirements.txt  # pins CPU-only torch: ~250 MB, not ~2.4 GB (no uv? -> pip install -r ...)
 Copy-Item .env.example .env         # then add your API key to .env (never to .env.example)
 git config core.hooksPath .githooks # enable the pre-commit secret guard
 streamlit run app.py
@@ -226,7 +225,7 @@ Tick the boxes as work is finished. About 6–8 focused hours per day.
 **Day 3: Evaluate + ship**
 - [x] Eval set of 20+ questions and `run_eval.py`
 - [x] Compare 2 models or 2 chunk sizes and record the results
-- [ ] Deploy to Hugging Face Spaces
+- [ ] Deploy to Streamlit Community Cloud (moved from Hugging Face Spaces: Docker Spaces are paid now)
 - [ ] README: problem, demo GIF, live link, architecture diagram (Mermaid), eval results table, tech stack, how to run, lessons learned
 - [ ] LinkedIn post with a short demo video
 - [x] Skills created: `run-evals`, `ship-project`, `linkedin-post`
@@ -269,7 +268,7 @@ description: Run the eval suite, compare with the previous run, and update the R
 | `cost-check` | Reads `data/usage_log.jsonl` and reports total spend, spend by feature and model, and budget left vs. `BUDGET_LIMIT_USD` | Day 2 |
 | `explain-concept` | Teaching format: what it is, why we need it, a tiny example from this codebase, a common mistake, one question to check my understanding | Day 2 |
 | `run-evals` | Runs `python -m evals.run_eval`, compares with the last file in `evals/results/`, flags any drop, updates the README table and the decisions log | Day 3 |
-| `ship-project` | Pre-release checklist: ruff + pytest pass, no secrets in Git, `.env.example` up to date, README complete, deploy to Hugging Face Spaces, smoke-test the live link | Day 3 |
+| `ship-project` | Pre-release checklist: ruff + pytest pass, no secrets in Git, `.env.example` up to date, README complete, deploy to Streamlit Community Cloud, smoke-test the live link | Day 3 |
 | `linkedin-post` | Drafts a build-in-public LinkedIn post from the decisions log and eval numbers: hook, what I built, one lesson with a number, demo link | Day 3 |
 
 Suggest a new skill if you notice a procedure we keep repeating that isn't on this list.
@@ -312,24 +311,25 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 - Day 2: `generators.py` (summary with map-reduce, flashcards, quiz with shuffled options) and Summary / Flashcards / Quiz tabs in `app.py`. Verified on the real API with the sample PDF: about $0.001 per click each. `memory.py` trims chat history to `HISTORY_TOKEN_BUDGET` and the UI says when older turns were left out. YouTube links become 60-second time windows cited as `[12:05]`, with a paste-the-transcript fallback (verified with a real fetch). Sidebar usage panel: this session vs all time, spend by feature, latest calls, paid-model price for free calls; `python -m study_assistant.usage` prints the same as text. Skills `cost-check` and `explain-concept`.
 - Sample document: `evals/docs/photosynthesis_notes.pdf` (6 pages of original notes), rebuilt with `python -m evals.make_sample_pdf`.
 - Day 3: `evals/questions.jsonl` (24 answerable + 4 refusals over the 6 sample pages) and `evals/run_eval.py` (retrieval hit rate, top-1 hit rate, judged accuracy, refusals, latency, cost). Latest (gpt-4o-mini, judge gpt-5-mini, 220/35/top 6, MIN_SIMILARITY 0.05): top-1 hit 24/24, accuracy 23/24 (96%), refusals 4/4, 0 false refusals, 1.8 s and $0.00048 per question. Comparison with 500/75/top 4 in the Decisions log. Results in `evals/results/`.
-- Ship prep: README rewritten (problem, Mermaid diagram, results table, lessons, deploy), `Dockerfile` + `.dockerignore` for a Docker Space, `PUBLIC_DEMO=true` shows each visitor only their own documents, **Try the sample notes** button, LinkedIn draft in `docs/linkedin_post.md`, skills `run-evals`, `ship-project`, `linkedin-post`.
-- Checks: ruff clean, 201 tests pass. Spent so far: about $0.047 against the $2.00 limit.
+- Ship prep: README rewritten (problem, Mermaid diagram, results table, lessons, deploy), `PUBLIC_DEMO=true` shows each visitor only their own documents, **Try the sample notes** button, LinkedIn draft in `docs/linkedin_post.md`, skills `run-evals`, `ship-project`, `linkedin-post`.
+- Deploy target moved to Streamlit Community Cloud (2026-12-10): `requirements.txt` pins CPU-only torch (verified to resolve on Linux with both uv and pip, no CUDA packages), `app.py` copies boolean secrets into the environment, README and `ship-project` describe the Cloud steps. `Dockerfile` kept for other hosts (never built: no Docker on this laptop).
+- Checks: ruff clean, 205 tests pass. Spent so far: about $0.047 against the $2.00 limit.
 
-**Start here next session (paused 2026-12-09 evening; all code committed and pushed)**
+**Start here next session**
 
 1. Me: in my own `.env`, set `MIN_SIMILARITY=0.05` (it still says 0.3).
-2. Me: in the OpenAI dashboard, make a separate API key with its own spending limit for the Space.
-3. Me: create the Hugging Face Space (SDK Docker, Blank), add secret `LLM_API_KEY` and variables `PUBLIC_DEMO=true`, `BUDGET_WARN_USD=0.40`, `BUDGET_LIMIT_USD=0.50`, make a write token, then `git remote add space https://huggingface.co/spaces/<user>/<space>` and `git push space main`.
-4. Claude: the `Dockerfile` was never built locally (no Docker on this laptop), so watch the first Space build; if it fails, read the build log and fix. Then run the `ship-project` smoke test on the live link.
+2. Me: in the OpenAI dashboard, make a separate API key with its own spending limit for the deployed app.
+3. Me: at share.streamlit.io, **Create app** from `mrfurqan295/ai-study-assistant`, branch `main`, file `app.py`; in **Advanced settings** pick Python 3.12 and paste the secrets from README's Deploy section (`LLM_API_KEY`, `PUBLIC_DEMO = true`, `BUDGET_WARN_USD = 0.40`, `BUDGET_LIMIT_USD = 0.50`).
+4. Claude: if the build fails, read the build log (Manage app) and fix. Then run the `ship-project` smoke test on the live link.
 5. Claude: put the live link in README and `docs/linkedin_post.md`; me: record the demo GIF/video, add it, post on LinkedIn. Then tick the last three Day 3 boxes.
 
 **Still to do**
 
-- My steps: create the Hugging Face Space and push (see the `ship-project` skill), record the demo GIF/video, then add the live link to README and the post, and publish the post.
+- My steps: create the Streamlit Cloud app (see the `ship-project` skill), record the demo GIF/video, then add the live link to README and the post, and publish the post.
 
 **Open problems**
 
-- A public Space spends my OpenAI credit, and `data/usage_log.jsonl` (the budget guard's count) resets whenever the Space restarts. Decided: a separate OpenAI key with its own spending limit as the Space secret, plus a low `BUDGET_LIMIT_USD` variable.
+- A public app spends my OpenAI credit, and `data/usage_log.jsonl` (the budget guard's count) resets whenever the app restarts, because Streamlit Cloud's disk is temporary. Decided: a separate OpenAI key with its own spending limit as the app secret, plus a low `BUDGET_LIMIT_USD`.
 - Set `MIN_SIMILARITY=0.05` in my own `.env` (it still says 0.3; the latest eval passed 0.05 as an environment variable).
 - Claude: keep this section short and current (what's done, what's next, open problems).
 
@@ -365,3 +365,6 @@ Record important choices with a one-line reason and, when possible, a number. Th
 - 2026-12-09: a similarity threshold is a cost filter, not a relevance filter. "What are grana?" (a real question; a rare word and three words long) scored 0.067 while "Who won the 2018 FIFA World Cup?" scored 0.124, and the right chunk still ranked first. Ranking works when absolute scores do not; the grounding prompt, not the threshold, is what keeps answers on the material.
 - 2026-12-09: MIN_SIMILARITY 0.3 -> 0.05. Same set, same models: accuracy 21/24 -> 23/24, false refusals 1 -> 0 ("What are grana?" answered), refusals still 4/4 because the off-topic question now reaches the LLM and the grounding prompt refuses it, for ~$0.0002. Cost per question $0.00044 -> $0.00048. q23 also flipped to correct although nothing that affects it changed: the judge is a reasoning model run without temperature, so on 24 questions treat +-1 question (4 points) as noise.
 - 2026-12-09: `PUBLIC_DEMO=true` on the Space shows each visitor only the documents they added, and "Remove" only hides a document for that visitor. A deployed app has one shared Chroma index, so without it visitor B would see visitor A's uploaded notes in the document list.
+- 2026-12-10: deploy on Streamlit Community Cloud instead of Hugging Face Spaces. Docker Spaces need a paid plan now; Streamlit Cloud is free, builds straight from the GitHub repo, and needs no Dockerfile. The `Dockerfile` stays for any other container host. Costs of the switch: the disk is temporary (uploads, index and usage log reset on restart), and the first visitor waits for the 90 MB embedding model instead of it being baked into an image.
+- 2026-12-10: CPU-only torch is pinned in `requirements.txt` (`torch==2.15.0+cpu` with `--find-links https://download.pytorch.org/whl/cpu/torch/`). Without it, a Linux install resolves PyPI's torch plus 19 CUDA packages (nvidia-*, cuda-*, triton). `--extra-index-url` was tried first and failed outright: uv, which Streamlit Cloud installs with, takes each package from the first index that has it, and PyTorch's index holds an old `idna` that conflicts with `openai`. The find-links page lists torch wheels only, so everything else still comes from PyPI. Checked with `uv pip compile` and a pip dry run for Linux: 123 packages, no CUDA.
+- 2026-12-10: `app.py` copies top-level secrets into the environment before the first `get_settings()`. Streamlit exports secrets as environment variables only when they are text or numbers, so the TOML boolean `PUBLIC_DEMO = true` would silently never arrive and every visitor would see everyone's uploads. Found by reading Streamlit's `secrets.py`, not by a failure; a test now loads a real secrets file through Streamlit's loader, and another fails if the copy is removed.

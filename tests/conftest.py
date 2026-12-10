@@ -59,6 +59,10 @@ def isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TOP_K", "6")
     monkeypatch.setenv("MIN_SIMILARITY", "0.3")
     monkeypatch.setenv("HISTORY_TOKEN_BUDGET", "3000")
+    # Set, not merely absent: monkeypatch only restores a variable it saw
+    # before, so a test that deletes this one and lets app.py set it again
+    # would otherwise leak PUBLIC_DEMO=true into every test after it.
+    monkeypatch.setenv("PUBLIC_DEMO", "false")
     # Without this the vector store would default to the real data/chroma and
     # tests would write into the developer's own database.
     monkeypatch.setenv("CHROMA_PATH", str(tmp_path / "data" / "chroma"))

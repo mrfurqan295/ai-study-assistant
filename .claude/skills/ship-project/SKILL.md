@@ -1,6 +1,6 @@
 ---
 name: ship-project
-description: Use when a project is ready to release or deploy, before making a repo public, or when the user asks to put the app online (for example on Hugging Face Spaces).
+description: Use when a project is ready to release or deploy, before making a repo public, or when the user asks to put the app online (for example on Streamlit Community Cloud).
 ---
 
 # Ship a project
@@ -29,19 +29,34 @@ README has: the problem, what it does, live link, demo GIF, architecture diagram
 eval results table, how to run, lessons learned with numbers, tech stack.
 Placeholders left for the live link or GIF are listed for the user.
 
-## 4. Deploy to Hugging Face Spaces (Docker)
-The user does the steps that need their account; Claude prepares the rest.
-1. `README.md` starts with Space front matter (`sdk: docker`, `app_port: 7860`) and a `Dockerfile` exists **[project]**.
-2. User: create a Space at huggingface.co/new-space, SDK **Docker**, blank template.
-3. User: in the Space's Settings add the API key as a **secret** (`LLM_API_KEY`) and
-   the public-mode settings as **variables** (`PUBLIC_DEMO=true`, a low `BUDGET_LIMIT_USD`) **[project]**.
-   A public app spends the owner's credit: use a separate key with its own spending limit.
-4. User: create a Hugging Face access token with **write** scope, then push:
+## 4. Deploy to Streamlit Community Cloud
+Free, built straight from the GitHub repo, no Docker. The user does the steps
+that need their account; Claude prepares the rest.
+1. Claude: check that `requirements.txt` resolves on Linux with CPU-only torch:
    ```powershell
-   git remote add space https://huggingface.co/spaces/<user>/<space>
-   git push space main          # username + the token as password
+   uv pip compile requirements.txt --python-platform linux --python-version 3.12 -q -o "$env:TEMP\linux.txt"
+   Select-String -Path "$env:TEMP\linux.txt" -Pattern '^(torch|nvidia|triton)'   # only torch==...+cpu
    ```
-5. Watch the build log in the Space's **Logs** tab; the first build takes several minutes.
+   Get PyTorch's CPU wheels with `--find-links`, never `--extra-index-url`: the
+   Cloud installs with uv, which takes each package from the first index that
+   has it, and PyTorch's index holds stale copies of common packages.
+2. Claude: check that every setting reaches the code. Top-level secrets become
+   environment variables if they are text or numbers; booleans do not, so the
+   app copies them itself **[project: `export_secrets_to_env()` in `app.py`]**.
+3. User: at share.streamlit.io, **Create app**: repo, branch `main`, main file `app.py` **[project]**.
+4. User: **Advanced settings**: Python **3.12**, then paste the secrets as TOML **[project]**:
+   ```toml
+   LLM_API_KEY = "..."       # a separate key with its own spending limit
+   PUBLIC_DEMO = true
+   BUDGET_WARN_USD = 0.40
+   BUDGET_LIMIT_USD = 0.50
+   ```
+   A public app spends the owner's credit, and its disk (so any local usage
+   log) resets on restart: the key's own spending limit is the real guard.
+5. Watch the build log (**Manage app**, bottom right); the first build takes
+   several minutes. After changing a secret, **Reboot** the app.
+
+Other hosts: the `Dockerfile` runs anywhere containers do **[project]**.
 
 ## 5. Smoke-test the live link
 - The page loads; **Try the sample notes** (or any small file) indexes.

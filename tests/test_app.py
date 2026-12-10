@@ -578,3 +578,22 @@ def test_a_public_demo_hides_other_visitors_documents(
     from study_assistant import vector_store
 
     assert vector_store.has_document("someone-else")
+
+
+def test_public_demo_set_as_a_streamlit_secret_is_honoured(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Streamlit Cloud: `PUBLIC_DEMO = true` is a TOML boolean, not text."""
+    from study_assistant import rag
+    from study_assistant.schemas import Page
+
+    rag.index_pages([Page(doc_id="someone-else", source="private.txt", page=1, text="secret")])
+    monkeypatch.delenv("PUBLIC_DEMO")  # set by conftest, so restored after the test
+    # On the Cloud nothing reads settings before app.py does; indexing above did.
+    get_settings.cache_clear()
+    app.secrets["PUBLIC_DEMO"] = True
+
+    app.run()
+    assert not app.exception
+    assert get_settings().public_demo is True
+    assert app.chat_input[0].disabled is True  # the other visitor's file is not listed

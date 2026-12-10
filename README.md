@@ -1,15 +1,3 @@
----
-title: AI Study Assistant
-emoji: 📚
-colorFrom: green
-colorTo: blue
-sdk: docker
-app_port: 7860
-pinned: false
-license: mit
-short_description: Cited answers, flashcards and quizzes from your own notes
----
-
 # AI Study Assistant
 
 Upload a PDF, your own notes, or a YouTube link and get a study partner that
@@ -118,6 +106,10 @@ runs, so read small differences with care.
    of which 2.6 s was the LLM: the rest was the embedding library checking the
    network for a model already on disk. Loading from the local cache first
    cut it to 35 s.
+7. **Check how settings reach the deployed app.** Streamlit Cloud turns secrets
+   into environment variables, but skips booleans: `PUBLIC_DEMO = true` would
+   never have arrived, and every visitor would have seen everyone's uploads.
+   A test now loads a real secrets file through Streamlit's own loader.
 
 Building and evaluating the whole project cost about **$0.05** of API credit.
 
@@ -126,16 +118,15 @@ Building and evaluating the whole project cost about **$0.05** of API credit.
 ```powershell
 uv venv --python 3.12                 # no uv?  ->  py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1            # blocked? -> Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-
-# CPU-only PyTorch first: ~250 MB instead of the ~2.4 GB CUDA build from PyPI
-pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install -r requirements.txt
+uv pip install -r requirements.txt    # no uv?  ->  pip install -r requirements.txt
 
 Copy-Item .env.example .env           # then paste your API key into .env
 streamlit run app.py
 ```
 
 Python 3.12 is required: PyTorch and ChromaDB do not reliably support 3.14 yet.
+`requirements.txt` pins the CPU-only PyTorch wheel (~250 MB instead of the
+~2.4 GB CUDA build), on Windows and Linux alike.
 No document at hand? Click **Try the sample notes** in the sidebar.
 
 ### Enable the secret guard (once per clone)
@@ -158,14 +149,32 @@ python -m evals.run_eval              # the eval set, ~$0.013 per run
 python -m evals.run_eval --model gpt-5-nano --tag nano   # same questions, another model
 ```
 
-## Deploy (Hugging Face Spaces)
+## Deploy (Streamlit Community Cloud)
 
-The repo is a Docker Space as it stands: the front matter at the top of this
-file and the [`Dockerfile`](Dockerfile) are all Hugging Face needs. Set
-`LLM_API_KEY` as a Space **secret**, and `PUBLIC_DEMO=true` as a variable so
-each visitor sees only the documents they added. Use a separate API key with
-its own spending limit: the app's budget guard counts a usage log that resets
-whenever the Space restarts.
+Free, straight from this GitHub repo, no Docker:
+
+1. At [share.streamlit.io](https://share.streamlit.io), **Create app**: this
+   repo, branch `main`, main file `app.py`.
+2. Under **Advanced settings**, choose Python **3.12** and paste the secrets:
+
+   ```toml
+   LLM_API_KEY = "your-key-here"   # a separate key with its own spending limit
+   PUBLIC_DEMO = true              # each visitor sees only the documents they added
+   BUDGET_WARN_USD = 0.40
+   BUDGET_LIMIT_USD = 0.50
+   ```
+
+3. Deploy. The first build takes a few minutes, and the first document also
+   downloads the 90 MB embedding model once.
+
+Secrets reach the app as environment variables, so the code reads them exactly
+as it reads `.env`; `app.py` adds the booleans that Streamlit leaves out. After
+changing a secret, **Reboot** the app, because settings are read once per process.
+
+The app's disk is temporary: uploads, the index, and the usage log that the
+budget guard counts all reset when the app restarts. The spending limit on the
+key itself is the guard that survives. A [`Dockerfile`](Dockerfile) is included
+for hosts that run containers.
 
 ## Tech stack
 
@@ -179,7 +188,7 @@ whenever the Space restarts.
 | Ingestion | `pypdf`, `youtube-transcript-api` |
 | UI | Streamlit |
 | Tests / lint | pytest (with Streamlit `AppTest`), ruff |
-| Deploy | Docker on Hugging Face Spaces |
+| Deploy | Streamlit Community Cloud (a `Dockerfile` for other hosts) |
 
 ## License
 

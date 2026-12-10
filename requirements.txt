@@ -2,13 +2,19 @@
 # Lower bounds are the versions this project was actually built and tested on;
 # upper bounds keep a future major release from breaking a fresh clone.
 #
-# WINDOWS NOTE: install CPU-only PyTorch BEFORE this file, otherwise pip pulls
-# the CUDA build from PyPI (~2.4 GB instead of ~250 MB). We embed on CPU only.
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# --- PyTorch, CPU-only (sentence-transformers needs it; we embed on CPU) ---
+# PyPI's default torch is the CUDA build: ~2.4 GB on Windows, and on Linux
+# (Streamlit Community Cloud) it also drags in the nvidia-* CUDA packages.
+# Pinning the +cpu build and listing PyTorch's CPU wheels makes both pip and
+# uv pick the ~250 MB wheel on Windows and Linux alike.
 #
-# DEPLOY NOTE: on Linux the same problem is worse, because PyPI's torch drags
-# in the nvidia-* CUDA packages. The Dockerfile installs CPU torch first for
-# exactly this reason; keep that order if you change it.
+# --find-links, not --extra-index-url: uv (which Streamlit Cloud uses) takes
+# every package from the first index that has it, and PyTorch's index also
+# hosts old copies of common packages (its idna clashed with openai's), so
+# resolution failed outright.
+# This page lists torch wheels only; everything else still comes from PyPI.
+--find-links https://download.pytorch.org/whl/cpu/torch/
+torch==2.15.0+cpu
 
 # --- LLM: OpenAI-compatible Chat Completions API. Provider is set in .env, ---
 # --- so switching to Gemini/Groq/OpenRouter/Ollama needs no code change.   ---
