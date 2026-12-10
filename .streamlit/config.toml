@@ -1,0 +1,21 @@
+# The app's look. Streamlit reads this file locally and on Streamlit Community
+# Cloud alike. Colours come from Tailwind's indigo and slate scales.
+# (Secrets never go here: they belong in .env or in the Cloud's secrets box.)
+
+[theme]
+base = "light"
+primaryColor = "#4F46E5"              # buttons, active tab, sliders, links
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F6FB"  # inputs and code blocks
+textColor = "#1E293B"
+borderColor = "#E2E8F0"
+# Badges and :violet[...] text use this, so they match the brand colour.
+violetColor = "#4F46E5"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+baseRadius = "0.75rem"
+# Only the sidebar's usage panel has metrics; the default size truncates there.
+metricValueFontSize = "1.75rem"
+
+[theme.sidebar]
+backgroundColor = "#F4F5FF"           # a faint indigo tint sets the sidebar apart
+secondaryBackgroundColor = "#FFFFFF"  # so inputs stand out against that tint

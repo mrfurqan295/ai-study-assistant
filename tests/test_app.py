@@ -108,7 +108,18 @@ def test_the_app_starts_without_an_exception(app: AppTest) -> None:
 def test_without_a_document_the_chat_is_disabled_and_explains_why(app: AppTest) -> None:
     app.run()
     assert app.chat_input[0].disabled is True
-    assert any("Upload a PDF" in i.value for i in app.info)
+    assert any("in the sidebar" in c.value for c in app.caption)  # the how-it-works cards
+    assert app.button(key="sample_main").label == "Try the sample notes"
+
+
+def test_the_welcome_screen_button_loads_the_sample(app: AppTest) -> None:
+    """It hands off to the sidebar: the document picker is drawn before it."""
+    app.run()
+    app.button(key="sample_main").click().run()
+    assert not app.exception
+    assert any("photosynthesis_notes.pdf" in s.value for s in app.sidebar.success)
+    assert app.chat_input[0].disabled is False
+    assert not any(b.key == "sample_main" for b in app.button)  # welcome screen is gone
 
 
 def test_the_expected_controls_are_present(app: AppTest) -> None:
@@ -405,7 +416,12 @@ def _all_captions(app_test: AppTest) -> list[str]:
 
 def test_generator_tabs_explain_themselves_without_a_document(app: AppTest) -> None:
     app.run()
-    assert [t.label for t in app.tabs] == ["💬 Chat", "📝 Summary", "🃏 Flashcards", "❓ Quiz"]
+    assert [t.label for t in app.tabs] == [
+        ":material/forum: Chat",
+        ":material/summarize: Summary",
+        ":material/style: Flashcards",
+        ":material/quiz: Quiz",
+    ]
     for tab in app.tabs[1:]:
         assert tab.info[0].value == "Upload a document first."
 
@@ -419,7 +435,8 @@ def test_a_summary_shows_both_versions_and_the_combined_usage(
     assert not app.exception
     summary_tab = app.tabs[1]
     text = " ".join(m.value for m in summary_tab.markdown)
-    assert "Plants turn light into sugar." in text and "## Light" in text
+    assert "Plants turn light into sugar." in text
+    assert "##### Light" in text  # the model's "## Light", moved under "Study sheet"
     # Map and reduce calls are added up into one line: 2 x 900 in, 2 x 300 out.
     assert any("1800 in + 600 out tokens" in c.value for c in summary_tab.caption)
     assert app.button(key="make_summary").label == "Summarise again"
@@ -443,7 +460,11 @@ def test_flashcards_follow_the_slider(app: AppTest, study: dict[str, int]) -> No
 
     assert not app.exception
     cards_tab = app.tabs[2]
-    assert [e.label for e in cards_tab.expander] == [f"{i + 1}. Card {i}" for i in range(6)]
+    # Two columns, so the tree lists the left column's cards before the right's.
+    fronts = sorted(m.value for m in cards_tab.markdown if m.value.startswith("**Card"))
+    assert fronts == [f"**Card {i}**" for i in range(6)]
+    # The answer stays hidden until the student opens it.
+    assert [e.label for e in cards_tab.expander] == ["Show answer"] * 6
     assert cards_tab.expander[0].markdown[0].value == "Back"
 
 
@@ -463,6 +484,7 @@ def test_a_quiz_answer_is_marked_right_or_wrong(app: AppTest, study: dict[str, i
     assert quiz_tab.success[0].value.startswith("Correct. The notes name RuBisCO.")
     assert "it is **RuBisCO**" in quiz_tab.error[0].value
     assert len(quiz_tab.success) + len(quiz_tab.error) == 2  # the 3rd is unanswered
+    assert "Score: 1 of 2 so far · 1 to go" in str(quiz_tab.get("progress")[0].proto)
 
 
 def test_malformed_output_twice_shows_a_friendly_error(
@@ -530,7 +552,7 @@ def test_this_session_counts_only_calls_since_the_app_opened(app: AppTest) -> No
 
     assert not app.exception
     assert _metric(app, "This session").value == "$0.0002"
-    assert "1 calls" in _metric(app, "This session").delta
+    assert _metric(app, "This session").delta == "1 call"
     assert _metric(app, "All time").value == "$0.0004"
     by_feature = app.sidebar.dataframe[0].value
     assert sorted(by_feature["feature"]) == ["chat", "quiz"]
@@ -541,7 +563,7 @@ def test_free_model_calls_show_what_they_would_cost_on_a_paid_model(app: AppTest
     _log_call("chat", model="llama-3.1-8b-instant")
     app.run()
     assert any(
-        "1 calls ran on a free or unpriced model" in c.value and "$0.0002" in c.value
+        "1 call ran on a free or unpriced model" in c.value and "$0.0002" in c.value
         for c in app.sidebar.caption
     )
 
