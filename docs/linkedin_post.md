@@ -1,6 +1,6 @@
 # LinkedIn post (draft)
 
-Replace `[LIVE LINK]` after deploying and attach the demo video before posting.
+Attach the demo video before posting.
 
 ---
 
@@ -16,7 +16,7 @@ To save money, the app skipped the LLM whenever the best match scored below 0.3.
 
 Measured on 28 hand-written questions, graded by a different model so nothing grades itself: 96% accuracy, 4/4 correct refusals, $0.00048 per question. The whole build cost about $0.05 of API credit.
 
-Demo: [LIVE LINK]
+Demo: https://ai-study-assistant-00.streamlit.app/
 Code: https://github.com/mrfurqan295/ai-study-assistant
 
 What's the most surprising thing your evals have caught?

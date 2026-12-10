@@ -225,7 +225,7 @@ Tick the boxes as work is finished. About 6–8 focused hours per day.
 **Day 3: Evaluate + ship**
 - [x] Eval set of 20+ questions and `run_eval.py`
 - [x] Compare 2 models or 2 chunk sizes and record the results
-- [ ] Deploy to Streamlit Community Cloud (moved from Hugging Face Spaces: Docker Spaces are paid now)
+- [x] Deploy to Streamlit Community Cloud (moved from Hugging Face Spaces: Docker Spaces are paid now). Live: https://ai-study-assistant-00.streamlit.app/
 - [ ] README: problem, demo GIF, live link, architecture diagram (Mermaid), eval results table, tech stack, how to run, lessons learned
 - [ ] LinkedIn post with a short demo video
 - [x] Skills created: `run-evals`, `ship-project`, `linkedin-post`
@@ -303,7 +303,7 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 ## Current status
 
-**Day 1 complete (8/8). Day 2 complete (6/6). Day 3: 3 of 6 done; the other 3 are written and wait only on my steps (deploy, GIF, posting).**
+**Day 1 complete (8/8). Day 2 complete (6/6). Day 3: 4 of 6 done (app is live); README and the LinkedIn post are written and wait only on my demo GIF/video and on posting.**
 
 **Done**
 
@@ -319,13 +319,15 @@ Expected total: about 3–4 GB, or 7–9 GB with Ollama. That leaves at least 6 
 
 Done by me on 2026-12-10: `MIN_SIMILARITY=0.05` in my `.env` (checked: settings read 0.05), a separate OpenAI key with its own spending limit, and the app created at share.streamlit.io (Python 3.12, secrets `LLM_API_KEY`, `PUBLIC_DEMO = true`, `BUDGET_WARN_USD = 0.40`, `BUDGET_LIMIT_USD = 0.50`).
 
-1. Me: give Claude the live `*.streamlit.app` link, or the end of the build log if the build failed.
-2. Claude: if the build failed, read the log and fix. Me: run the `ship-project` smoke test in a browser (Claude's browser tool was not connected).
-3. Claude: put the live link in README and `docs/linkedin_post.md`; me: record the demo GIF/video, add it, post on LinkedIn. Then tick the last three Day 3 boxes.
+The app is live at https://ai-study-assistant-00.streamlit.app/ (first build succeeded; the health endpoint answered `ok`). The link is in README and `docs/linkedin_post.md`.
+
+1. Me: run the `ship-project` smoke test in a browser (Claude's browser tool was not connected): sample notes index, one cited answer with a usage line, one summary or quiz, and a second browser does not see the first one's uploads.
+2. Me: record the demo GIF/video and save the GIF as `docs/demo.gif`; Claude: put it in README.
+3. Me: post on LinkedIn from `docs/linkedin_post.md` with the video. Then tick the README and LinkedIn boxes.
 
 **Still to do**
 
-- The live link into README and the post, the demo GIF/video, then publish the post.
+- Smoke test, demo GIF/video, then publish the post.
 
 **Open problems**
 

@@ -10,7 +10,7 @@ embeddings, retrieval, prompting, structured output, evals and cost tracking
 are written by hand against the plain OpenAI-compatible Chat Completions API,
 because learning what those frameworks hide is the point of the project.
 
-**Live demo:** _link added after deploy_ · **Demo:** _GIF added after recording_
+**Live demo:** [ai-study-assistant-00.streamlit.app](https://ai-study-assistant-00.streamlit.app/) (click **Try the sample notes**) · **Demo:** _GIF added after recording_
 
 <!-- Demo GIF goes here: ![demo](docs/demo.gif) -->
 
