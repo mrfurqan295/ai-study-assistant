@@ -270,6 +270,7 @@ description: Run the eval suite, compare with the previous run, and update the R
 | `run-evals` | Runs `python -m evals.run_eval`, compares with the last file in `evals/results/`, flags any drop, updates the README table and the decisions log | Day 3 |
 | `ship-project` | Pre-release checklist: ruff + pytest pass, no secrets in Git, `.env.example` up to date, README complete, deploy to Streamlit Community Cloud, smoke-test the live link | Day 3 |
 | `linkedin-post` | Drafts a build-in-public LinkedIn post from the decisions log and eval numbers: hook, what I built, one lesson with a number, demo link | Day 3 |
+| `start-ai-project` | Kickoff for Projects 2 and 3: spec sections, copying the reusable kit (`llm.py`, fake LLM, key guard), setup order, build loop, known traps, pause and resume | After Day 3 |
 
 Suggest a new skill if you notice a procedure we keep repeating that isn't on this list.
 
